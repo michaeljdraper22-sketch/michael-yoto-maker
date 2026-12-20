@@ -13,10 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from service import config, libby
 
-# Never touch the real per-user config if a test accidentally persists.
+# Never touch the real per-user config/history if a test accidentally persists.
 _TEST_CONFIG_DIR = tempfile.TemporaryDirectory()
-config.CONFIG_PATH = Path(_TEST_CONFIG_DIR.name) / "config.json"
+config.APP_DIR = Path(_TEST_CONFIG_DIR.name)
+config.CONFIG_PATH = config.APP_DIR / "config.json"
 config._cache = None
+libby._DL_FILE = config.APP_DIR / "libby-downloads.json"
+libby._DL_LOADED = False
 
 
 class FakeResponse:
