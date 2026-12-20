@@ -662,7 +662,11 @@
 
   async function loadLibbyLoans() {
     const cfg = S.config && S.config.library;
-    if (!cfg || !cfg.hasCard || !cfg.slug) {
+    const sources = cfg && Array.isArray(cfg.sources) ? cfg.sources : [];
+    const hasCard = sources.length
+      ? sources.some((s) => s.hasCard && s.hasPin)
+      : !!(cfg && cfg.hasCard && cfg.slug);
+    if (!cfg || !hasCard) {
       S.libbyLoans = null;
       S.libbyHolds = null;
       S.libbyFailed = false;
@@ -3723,7 +3727,10 @@
           sourceError(err.message || 'Could not connect that library.');
         }
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Connect & save'; }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = libState.existing ? 'Reconnect & save' : 'Connect & save';
+        }
         if (stateEl) stateEl.textContent = '';
       }
     };
