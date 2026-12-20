@@ -115,6 +115,29 @@ Useful environment variables:
 | Stremio | Uses your installed Stremio addons, or configure addons |
 | Your own files | Add files from disk in Discover |
 
+## Reporting bugs and feedback
+
+Open **Settings → Help & feedback**:
+
+- Describe the bug or feedback, then press **Send report** (when the report
+  relay is configured) to post a public GitHub issue without needing a GitHub
+  login.
+- **Preview** and **Copy report** build a redacted report you can inspect,
+  paste into a GitHub issue, or save. **Open GitHub issues** goes straight to
+  the issue chooser.
+- Tick **Send diagnostics automatically when an error happens** if you want
+  browser/server errors reported automatically. It is off by default.
+
+Reports never include card numbers, PINs, tokens, API keys, emails, library
+names, titles, or local paths: the app redacts them locally, and the bundled
+relay only holds a server-side GitHub token. Public GitHub issues are visible
+to everyone, so check the preview before posting.
+
+The maintainer deploys the relay once from the [`relay/`](relay/) folder and
+sets its URL in `service/appinfo.py` (or `YOTO_REPORT_URL` / the Settings
+relay field). Until a relay URL is configured, one-click sending is disabled
+and Copy report / Open GitHub issues still work.
+
 ## Tests
 
 The test suite is offline and standalone; each file runs with plain Python:
@@ -123,9 +146,10 @@ The test suite is offline and standalone; each file runs with plain Python:
 python tests/test_libby.py
 python tests/test_hoopla.py
 python tests/test_accounts.py
+python tests/test_diagnostics.py
 ```
 
-(There are 18 `tests/test_*.py` modules in this repository; run them all with
+(There are 19 `tests/test_*.py` modules in this repository; run them all with
 a shell loop if you want the full suite.)
 
 ## Project layout
@@ -138,6 +162,8 @@ server.py           local HTTP service and API routes
 service/            Python pipeline: sources, Libby, Hoopla, jobs, Yoto, audio, art
 assets/             app icons
 tests/              offline unit tests and fixtures
+relay/              optional Cloudflare Worker for one-click report sending
+.github/            issue templates
 requirements.txt    Python dependencies
 ```
 

@@ -678,7 +678,18 @@ details.fold .hint{margin-bottom:6px}
   width:100%;height:32px;padding:0 10px;border-radius:8px;background:var(--panel-2);
   border:1px solid var(--line);color:var(--text);font-size:12.5px;user-select:text;
 }
-.settings input:focus,.settings select:focus{outline:none;border-color:var(--accent)}
+.settings textarea{
+  width:100%;padding:8px 10px;border-radius:8px;background:var(--panel-2);
+  border:1px solid var(--line);color:var(--text);font-size:12.5px;font:inherit;
+  resize:vertical;min-height:64px;user-select:text;
+}
+.settings input:focus,.settings select:focus,.settings textarea:focus{outline:none;border-color:var(--accent)}
+.settings .lib-diag-actions{height:auto;flex-wrap:wrap;margin:2px 0 6px}
+.settings .lib-diag-state{font-size:11px;margin:4px 0 8px;min-height:14px}
+.settings .lib-diag-preview{max-height:220px;overflow:auto;white-space:pre-wrap;
+  word-break:break-word;background:var(--panel-2);border:1px solid var(--line-soft);
+  border-radius:8px;padding:8px 10px;font-size:10.5px;color:var(--muted);
+  user-select:text;margin:4px 0 8px}
 .settings .inline{display:flex;align-items:center;gap:9px;height:32px}
 .settings .check{display:flex;align-items:center;gap:7px;margin:8px 0 2px;
   font-size:12px;color:var(--text);font-weight:500;text-transform:none;letter-spacing:0}

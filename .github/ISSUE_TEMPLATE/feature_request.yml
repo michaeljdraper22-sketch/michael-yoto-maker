@@ -1,0 +1,28 @@
+name: Feedback or feature request
+description: Suggest an improvement, a new source, or a fix idea for Michael Yoto Maker.
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe the idea or the rough edge you hit.
+      placeholder: It would help if...
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      description: What does it make easier or fix?
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: Paste a report copied from Settings → Help & feedback → Copy report. Review it first.
+      render: markdown
+    validations:
+      required: false

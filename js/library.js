@@ -3256,9 +3256,10 @@
   }
 
   function openSettings(section) {
-    const cfg = S.config || { deepseek: {}, yoto: {}, library: {}, hoopla: {}, archive: {}, options: {}, torbox: {}, premiumize: {}, debrid: {}, abb: {}, mam: {}, youtube: {}, epic: {} };
+    const cfg = S.config || { deepseek: {}, yoto: {}, library: {}, hoopla: {}, archive: {}, options: {}, torbox: {}, premiumize: {}, debrid: {}, abb: {}, mam: {}, youtube: {}, epic: {}, diagnostics: {} };
     cfg.youtube = cfg.youtube || {};
     cfg.epic = cfg.epic || {};
+    cfg.diagnostics = cfg.diagnostics || {};
     let libraryDirty = false;
     const modal = YM.UI.modal({
       title: 'Settings',
@@ -3528,6 +3529,49 @@
                private or age-restricted videos, export a <b>cookies.txt</b> from a
                browser signed in as this account — or point at Chrome while it is
                closed.</p>
+          </section>
+
+          <section id="settingsHelp">
+            <h3>Help &amp; feedback</h3>
+            <label class="check"><input type="checkbox" id="setDiagAuto" ${cfg.diagnostics.enabled ? 'checked' : ''}>
+              Send diagnostics automatically when an error happens</label>
+            <div class="row two">
+              <div><label>Report type</label>
+                <select id="diagCategory">
+                  <option value="bug">Bug report</option>
+                  <option value="feedback">Feedback or feature request</option>
+                </select></div>
+              <div><label>One-click sending</label>
+                <div class="inline"><span class="tag${cfg.diagnostics.relayConfigured ? ' good' : ''}" id="diagRelayTag">${cfg.diagnostics.relayConfigured ? 'Relay ready' : 'Not configured'}</span></div></div>
+            </div>
+            <div class="row">
+              <label>What happened?</label>
+              <textarea id="diagMessage" rows="3" maxlength="4000"
+                        placeholder="Describe the bug or feedback. Do not include card numbers, PINs, or passwords."></textarea>
+            </div>
+            <div class="inline lib-diag-actions">
+              <button class="btn primary small" id="diagSend" type="button">Send report</button>
+              <button class="btn small" id="diagPreview" type="button">Preview</button>
+              <button class="btn small" id="diagCopy" type="button">Copy report</button>
+              <button class="linkbtn" id="diagIssues" type="button">Open GitHub issues</button>
+            </div>
+            <div class="muted lib-diag-state" id="diagState"></div>
+            <pre id="diagPreviewBox" class="lib-diag-preview hidden"></pre>
+            <details class="lib-source-adv">
+              <summary>Advanced: report relay URL</summary>
+              <div class="row">
+                <label>Relay base URL</label>
+                <input id="diagRelayUrl" value="${esc(cfg.diagnostics.relayUrl || '')}"
+                       placeholder="uses the built-in relay when blank" spellcheck="false">
+              </div>
+              <p class="dim">Leave blank to use the built-in relay. A self-hosted
+                 Cloudflare Worker lives in the <code>relay/</code> folder of the
+                 project; its URL and GitHub token stay out of this app.</p>
+            </details>
+            <p class="dim">Reports are redacted before they leave this PC: no card
+               numbers, PINs, tokens, API keys, emails, library names, titles or
+               local paths. They are posted as public GitHub issues. Automatic
+               reports are off by default.</p>
           </section>
 
           <section>
@@ -3865,6 +3909,117 @@
     loadLibbyStatus();
     refreshHooplaStatus();
 
+    /* ---- Help & feedback: redacted report, preview/copy, relay send ---- */
+    const diagBox = $('#diagPreviewBox', root);
+    const diagStateEl = $('#diagState', root);
+    const diagSendBtn = $('#diagSend', root);
+    const diagSetState = (message) => {
+      if (diagStateEl) diagStateEl.textContent = message || '';
+    };
+    const diagPayload = () => ({
+      category: ($('#diagCategory', root) || {}).value || 'bug',
+      message: ($('#diagMessage', root) || {}).value || '',
+      client: (window.YM.Diagnostics && YM.Diagnostics.snapshot)
+        ? YM.Diagnostics.snapshot() : {},
+    });
+    const diagBuild = async () => {
+      const data = await api('/api/diagnostics/report', {
+        method: 'POST', body: JSON.stringify(diagPayload()),
+      });
+      if (diagBox) {
+        diagBox.textContent = data.title + '\n\n' + (data.markdown || data.body || '');
+        diagBox.classList.remove('hidden');
+      }
+      return data;
+    };
+    const copyDiag = async (text) => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (err) { /* fall through */ }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (err) { return false; }
+    };
+    if (diagSendBtn && !cfg.diagnostics.relayConfigured) {
+      diagSendBtn.disabled = true;
+      diagSendBtn.title = 'One-click sending is not configured yet — use Copy report or Open GitHub issues.';
+    }
+    const diagPreviewBtn = $('#diagPreview', root);
+    if (diagPreviewBtn) diagPreviewBtn.addEventListener('click', async () => {
+      diagPreviewBtn.disabled = true;
+      diagSetState('Building preview…');
+      try {
+        await diagBuild();
+        diagSetState('Preview only — nothing has been sent.');
+      } catch (err) {
+        diagSetState(err.message || 'Could not build the report.');
+      } finally {
+        diagPreviewBtn.disabled = false;
+      }
+    });
+    const diagCopyBtn = $('#diagCopy', root);
+    if (diagCopyBtn) diagCopyBtn.addEventListener('click', async () => {
+      diagCopyBtn.disabled = true;
+      diagSetState('Building report…');
+      try {
+        const data = await diagBuild();
+        const ok = await copyDiag(data.title + '\n\n' + (data.markdown || data.body || ''));
+        diagSetState(ok ? 'Report copied — paste it into a GitHub issue.'
+          : 'Could not copy automatically — use Preview to select the text.');
+      } catch (err) {
+        diagSetState(err.message || 'Could not build the report.');
+      } finally {
+        diagCopyBtn.disabled = false;
+      }
+    });
+    if (diagSendBtn) diagSendBtn.addEventListener('click', async () => {
+      diagSendBtn.disabled = true;
+      diagSetState('Sending report…');
+      try {
+        const result = await api('/api/diagnostics/send', {
+          method: 'POST', body: JSON.stringify(diagPayload()),
+        });
+        if (diagStateEl) {
+          diagStateEl.textContent = (result.message || 'Report sent') + ' ';
+          const href = String(result.issueUrl || '');
+          if (/^https?:\/\//i.test(href)) {
+            const link = document.createElement('a');
+            link.href = href;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.className = 'linkbtn';
+            link.textContent = 'View issue';
+            diagStateEl.appendChild(link);
+          }
+        }
+        applyConfig(await api('/api/config'));
+      } catch (err) {
+        diagSetState(err.message || 'Could not send the report.');
+      } finally {
+        if (diagSendBtn) {
+          const fresh = S.config && S.config.diagnostics;
+          diagSendBtn.disabled = !(fresh && fresh.relayConfigured);
+        }
+      }
+    });
+    const diagIssuesBtn = $('#diagIssues', root);
+    if (diagIssuesBtn) diagIssuesBtn.addEventListener('click', () => {
+      const url = (S.config && S.config.diagnostics && S.config.diagnostics.githubIssuesUrl)
+        || 'https://github.com/michaeljdraper22-sketch/michael-yoto-maker/issues/new/choose';
+      window.open(url, '_blank', 'noopener');
+    });
+
     const bitrate = $('#setBitrate', modal.root);
     if (bitrate) bitrate.value = cfg.options.mp3Bitrate || '128k';
     const loud = $('#setLoud', modal.root);
@@ -4019,6 +4174,10 @@
         library: {
           mp3Folder: $('#setLibMp3', modal.root).value.trim(),
         },
+        diagnostics: {
+          enabled: $('#setDiagAuto', modal.root).checked,
+          relayUrl: $('#diagRelayUrl', modal.root).value.trim(),
+        },
         archive: { contactEmail: $('#setArchiveEmail', modal.root).value.trim() },
         options: {
           mp3Bitrate: $('#setBitrate', modal.root).value,
@@ -4083,10 +4242,12 @@
     });
 
     if (section) {
-      const target = $(section === 'hoopla' ? '#settingsHoopla' : '#settingsLibrary', root);
+      const targetSel = section === 'hoopla' ? '#settingsHoopla'
+        : (section === 'help' ? '#settingsHelp' : '#settingsLibrary');
+      const target = $(targetSel, root);
       if (target) setTimeout(() => {
         try { target.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ }
-        if (section !== 'hoopla') {
+        if (section === 'library') {
           const search = $('#setLibSearch', root);
           if (search) try { search.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
         }

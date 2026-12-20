@@ -98,6 +98,14 @@ DEFAULTS = {
         # jobs; consumed by the next launch, never while workers run.
         "jobsRootMoveFrom": "",
     },
+    # Opt-in diagnostics. Reports are always redacted; see service/diagnostics.py.
+    "diagnostics": {
+        "enabled": False,
+        "relayUrl": "",
+        "installId": "",
+        "lastSent": 0.0,
+        "lastError": "",
+    },
 }
 
 
@@ -440,4 +448,21 @@ def public_view() -> dict:
         },
         "options": copy.deepcopy(cfg.get("options", {})),
         "jobsRoot": str(jobs_root()),
+        "diagnostics": _diagnostics_view(cfg),
+    }
+
+
+def _diagnostics_view(cfg: dict) -> dict:
+    diag = cfg.get("diagnostics") or {}
+    relay = appinfo.normalize_relay_url(
+        os.environ.get("YOTO_REPORT_URL") or diag.get("relayUrl")
+        or appinfo.DEFAULT_REPORT_RELAY_URL)
+    return {
+        "enabled": bool(diag.get("enabled", False)),
+        "relayConfigured": bool(relay),
+        "relayUrl": relay,
+        "installId": str(diag.get("installId") or ""),
+        "lastSent": float(diag.get("lastSent") or 0.0),
+        "lastError": str(diag.get("lastError") or ""),
+        "githubIssuesUrl": appinfo.GITHUB_ISSUES_URL,
     }

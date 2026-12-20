@@ -11,6 +11,7 @@ cookie). Loopback requests from the PC itself are never gated.
 from __future__ import annotations
 
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -37,9 +38,9 @@ _PHONE_KEY = ""
 sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from service import (appinfo, audio, config, debrid, holdwatch, hoopla,  # noqa: E402
-                         iconreview, jobs, libby, library, sources, stremio,
-                         yotolib, youtube, yoto)
+    from service import (appinfo, audio, config, debrid, diagnostics,  # noqa: E402
+                         holdwatch, hoopla, iconreview, jobs, libby, library,
+                         sources, stremio, yotolib, youtube, yoto)
     from service.util import human_size  # noqa: E402
 except ImportError as exc:  # pragma: no cover - first-run experience
     print("\n  Michael Yoto Maker needs a few Python packages.\n")
@@ -53,8 +54,12 @@ STATIC_ALLOWED = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".web
 BLOCKED_PREFIXES = ("/jobs/", "/service/", "/.git/")
 
 
+_SERVER_LOG = logging.getLogger("server")
+
+
 def log(message: str) -> None:
     print(f"[yoto] {message}", flush=True)
+    _SERVER_LOG.info("%s", message)
 
 
 PHONE_DENIED_HTML = """<!doctype html>
@@ -386,6 +391,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_static(path)
         except Exception as exc:
             traceback.print_exc()
+            _SERVER_LOG.exception("Unhandled GET %s", path)
             self.error(f"{type(exc).__name__}: {exc}", 500)
 
     def do_POST(self):
@@ -398,6 +404,7 @@ class Handler(BaseHTTPRequestHandler):
             self.error("Not found", 404)
         except Exception as exc:
             traceback.print_exc()
+            _SERVER_LOG.exception("Unhandled POST %s", path)
             self.error(f"{type(exc).__name__}: {exc}", 500)
 
     def do_DELETE(self):
@@ -410,6 +417,7 @@ class Handler(BaseHTTPRequestHandler):
             self.error("Not found", 404)
         except Exception as exc:
             traceback.print_exc()
+            _SERVER_LOG.exception("Unhandled DELETE %s", path)
             self.error(f"{type(exc).__name__}: {exc}", 500)
 
     def do_HEAD(self):
@@ -505,6 +513,37 @@ class Handler(BaseHTTPRequestHandler):
             config.save(_config_patch(patch))
             return self.json(config.public_view())
 
+        if path == "/api/diagnostics/status" and method == "GET":
+            return self.json(diagnostics.status())
+
+        if path == "/api/diagnostics/report" and method == "POST":
+            body = self.body_json()
+            try:
+                report = diagnostics.build_report(
+                    str(body.get("category") or "bug"),
+                    str(body.get("message") or ""),
+                    client=body.get("client"))
+                return self.json(report)
+            except Exception as exc:  # noqa: BLE001
+                return self.error("Could not build the report: %s" % exc, 400)
+
+        if path == "/api/diagnostics/send" and method == "POST":
+            body = self.body_json()
+            auto = bool(body.get("auto"))
+            if auto and not bool(config.get("diagnostics", "enabled",
+                                             default=False)):
+                return self.error("Automatic reports are turned off.", 403)
+            try:
+                result = diagnostics.send_report(
+                    str(body.get("category") or "bug"),
+                    str(body.get("message") or ""),
+                    client=body.get("client"), auto=auto)
+                return self.json(result)
+            except diagnostics.DiagnosticsError as exc:
+                return self.error(str(exc), 409)
+            except Exception as exc:  # noqa: BLE001
+                return self.error("Report could not be sent: %s" % exc, 502)
+
         if path == "/api/keys/import" and method == "POST":
             # Recover TorBox/Premiumize keys from the installed Stremio
             # profile (Torrentio's addon URL embeds them). Only empty slots
@@ -538,6 +577,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 limit = 20
             lib_slugs = libby.configured_slugs()
+            diagnostics.usage("search")
+            diagnostics.crumb("search sources=%s" % ",".join(chosen))
             result = sources.search(text, sources=chosen, limit=limit, library_slug=lib_slugs)
             if "hoopla" not in chosen:
                 result["hoopla"] = None
@@ -829,6 +870,8 @@ class Handler(BaseHTTPRequestHandler):
                                   provider=body.get("provider") or "")
             except ValueError as exc:
                 return self.error(str(exc), 400)
+            diagnostics.usage("job_create")
+            diagnostics.crumb("job create source=%s" % body.get("source"))
             return self.json(jobs.public_job(job))
 
         if path == "/api/card" and method == "POST":
@@ -1429,6 +1472,17 @@ def _config_patch(body: dict) -> dict:
                     "stremio", "epic"):
         if isinstance(body.get(section), dict):
             patch[section] = body[section]
+    diag_in = body.get("diagnostics")
+    if isinstance(diag_in, dict):
+        clean: dict = {}
+        if "enabled" in diag_in:
+            clean["enabled"] = bool(diag_in.get("enabled"))
+        if "relayUrl" in diag_in:
+            raw = str(diag_in.get("relayUrl") or "").strip()
+            clean["relayUrl"] = (appinfo.normalize_relay_url(raw)
+                                 if raw else "")
+        if clean:
+            patch["diagnostics"] = clean
     # Library sources and their card/PIN are written only through the
     # dedicated /api/libby/* endpoints. Generic settings may still move the
     # MP3 output folder.
@@ -1623,12 +1677,15 @@ def _legacy_redirect():
 
 
 def main() -> int:
+    diagnostics.setup()
+    diagnostics.crumb("server startup")
     jobs.load_all()
     mimetypes.add_type("font/woff2", ".woff2")
     _legacy_redirect()
     try:
         server = Server((HOST, PORT), Handler)
     except OSError as exc:
+        diagnostics.shutdown()
         print(f"\n  Port {PORT} is already in use ({exc}).")
         print("  Close the other Michael Yoto Maker window and try again.\n")
         return 1
@@ -1645,6 +1702,7 @@ def main() -> int:
         pass
     finally:
         server.server_close()
+        diagnostics.shutdown()
     return 0
 
 

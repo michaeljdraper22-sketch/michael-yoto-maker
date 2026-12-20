@@ -1,0 +1,43 @@
+name: Bug report
+description: Something in Michael Yoto Maker did not work as expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not paste library card numbers, PINs,
+        passwords, API keys, or Yoto tokens here — issues are public.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+      placeholder: I opened Discover, searched for..., and then...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Click...
+        3. See...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: e.g. 0.2.0 (shown in Settings or the report title)
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: Paste a report copied from Settings → Help & feedback → Copy report, or attach the log file. Review it first.
+      render: markdown
+    validations:
+      required: false
