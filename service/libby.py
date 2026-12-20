@@ -248,8 +248,18 @@ def lookup_libraries(query: str, limit: int = 10) -> list[dict]:
     cached = _LOOKUP_CACHE.get(cache_key)
     if cached and now - cached[0] < _LOOKUP_TTL:
         return [dict(item) for item in cached[1][:limit]]
-    data = _http_json(
-        LOCATE + "/autocomplete/" + urllib.parse.quote(text, safe="")) or {}
+    data: dict = {}
+    attempts = [text]
+    if "," in text:
+        head = text.split(",", 1)[0].strip()
+        if head and head.lower() != text.lower():
+            attempts.append(head)
+    for attempt in attempts:
+        data = _http_json(
+            LOCATE + "/autocomplete/"
+            + urllib.parse.quote(attempt, safe="")) or {}
+        if data.get("branches"):
+            break
     systems: dict[str, dict] = {}
     order: list[str] = []
     for branch in data.get("branches") or []:
@@ -290,7 +300,11 @@ def lookup_libraries(query: str, limit: int = 10) -> list[dict]:
             "websiteId": item.get("websiteId"),
             "locations": list(meta.get("locations") or [])[:6],
         }
-    out = [by_id[key] for key in order if key in by_id][:limit]
+    out = [by_id[key] for key in order if key in by_id]
+    needle = text.lower()
+    out.sort(key=lambda item: 0 if needle in (
+        (item["name"] + " " + " ".join(item["locations"])).lower()) else 1)
+    out = out[:limit]
     _LOOKUP_CACHE[cache_key] = (now, out)
     return [dict(item) for item in out]
 

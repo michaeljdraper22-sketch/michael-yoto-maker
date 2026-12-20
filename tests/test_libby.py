@@ -870,6 +870,8 @@ def test_lookup_libraries_maps_locate_and_thunder():
 
     def fake_json(url, *, params=None, **kwargs):
         if url.startswith(libby.LOCATE + "/autocomplete/"):
+            if url.endswith("/autocomplete/Raleigh%2C%20NC"):
+                return {"branches": []}
             assert url.endswith("/autocomplete/Raleigh")
             return {"branches": [{
                 "city": "Raleigh", "regionCode": "NC",
@@ -885,7 +887,7 @@ def test_lookup_libraries_maps_locate_and_thunder():
         raise AssertionError((url, params))
 
     with Patcher(_http_json=fake_json):
-        rows = libby.lookup_libraries("Raleigh", limit=5)
+        rows = libby.lookup_libraries("Raleigh, NC", limit=5)
     assert rows == [{
         "slug": "examplelib", "name": "Example Public Library",
         "websiteId": 426, "locations": ["Raleigh, NC"],
