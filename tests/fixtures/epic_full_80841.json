@@ -1,0 +1,29 @@
+{
+ "book": {
+  "type": 1,
+  "numPages": 15,
+  "title": "Cat Ninja Book 20: Bat Ninja"
+ },
+ "epub": {
+  "spine": [
+   {
+    "page": "drm/1/80841/OEBPS/Images/1/b6c40076b19550f094fcb0691ae830a5.jpg",
+    "pageCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Images/1/b6c40076b19550f094fcb0691ae830a5.jpg",
+    "audio": "drm/1/80841/OEBPS/Audio/1/b6c40076b19550f094fcb0691ae830a5.mp3",
+    "audioCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Audio/1/b6c40076b19550f094fcb0691ae830a5.mp3"
+   },
+   {
+    "page": "drm/1/80841/OEBPS/Images/1/058e513e39d87e772504b335a69ba15a.jpg",
+    "pageCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Images/1/058e513e39d87e772504b335a69ba15a.jpg",
+    "audio": "drm/1/80841/OEBPS/Audio/1/058e513e39d87e772504b335a69ba15a.mp3",
+    "audioCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Audio/1/058e513e39d87e772504b335a69ba15a.mp3"
+   },
+   {
+    "page": "drm/1/80841/OEBPS/Images/1/b0f5b672158b5b60062478f98027d12e.jpg",
+    "pageCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Images/1/b0f5b672158b5b60062478f98027d12e.jpg",
+    "audio": "drm/1/80841/OEBPS/Audio/1/b0f5b672158b5b60062478f98027d12e.mp3",
+    "audioCdn": "https://cdn-gcp-media-drm-v2.getepic.com/drm/1/80841/OEBPS/Audio/1/b0f5b672158b5b60062478f98027d12e.mp3"
+   }
+  ]
+ }
+}

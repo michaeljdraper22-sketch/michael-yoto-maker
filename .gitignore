@@ -1,0 +1,19 @@
+# ---- Machine state / user data ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.yoto-maker/
+jobs/
+*.mym
+*.log
+
+# ---- Local config / secrets (never commit) ----
+config.json
+library-profile/
+
+# ---- OS ----
+Thumbs.db
+desktop.ini
+.DS_Store
