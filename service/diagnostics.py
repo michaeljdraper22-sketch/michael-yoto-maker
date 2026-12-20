@@ -24,6 +24,7 @@ import shutil
 import sys
 import threading
 import time
+import urllib.parse
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -440,6 +441,67 @@ def build_report(category: str = "bug", message: str = "",
         "body": body,
         "category": cat,
         "relayConfigured": bool(relay_url()),
+        "githubIssuesUrl": appinfo.GITHUB_ISSUES_URL,
+    }
+
+
+def issue_link(category: str = "bug", message: str = "", client=None) -> dict:
+    """Zero-setup report path: a compact prefilled GitHub issue + full report.
+
+    GitHub issue URLs have practical length limits, so the URL carries a short
+    summary and the full redacted report is returned for the clipboard.
+    """
+    report = build_report(category, message, client, reason="github issue")
+    cat = report["category"]
+    note = scrub_known(message or "").strip()[:1200] or "(no description provided)"
+    info = _system_info()
+    summary = _sources_summary()
+    client_clean = _clean_client(client)
+    lines = [
+        "## What was reported",
+        "",
+        note,
+        "",
+        "## App",
+        "",
+        "- Michael Yoto Maker %s · Python %s · %s" % (
+            appinfo.APP_VERSION, info.get("python", "?"), info.get("os", "?")),
+        "- ffmpeg: %s · ffprobe: %s" % (
+            "yes" if info.get("ffmpeg") else "no",
+            "yes" if info.get("ffprobe") else "no"),
+        "- Sources: `%s`" % json.dumps(summary, sort_keys=True),
+    ]
+    errors = client_clean.get("errors") or []
+    if errors:
+        lines += ["", "## Browser errors", ""]
+        for err in errors[:3]:
+            lines.append("- %s: %s" % (
+                err.get("type", "error"), str(err.get("message") or "")[:300]))
+    crumbs = client_clean.get("crumbs") or []
+    if crumbs:
+        lines += ["", "## Recent actions", ""]
+        for item in crumbs[-8:]:
+            lines.append("- %s" % item.get("text", ""))
+    lines += [
+        "",
+        "---",
+        "_The full redacted report is on the clipboard — paste it here to add "
+        "the log tail and system details._",
+    ]
+    body = scrub_known("\n".join(lines))
+    if len(body) > 3000:
+        body = body[:3000] + "\n…(shortened for the link)"
+    base = appinfo.GITHUB_ISSUES_URL.replace("/new/choose", "/new")
+    params = urllib.parse.urlencode({
+        "title": report["title"],
+        "body": body,
+        "labels": "feedback" if cat == "feedback" else "bug",
+    })
+    return {
+        "title": report["title"],
+        "markdown": report["markdown"],
+        "issueUrl": base + "?" + params,
+        "category": cat,
         "githubIssuesUrl": appinfo.GITHUB_ISSUES_URL,
     }
 

@@ -119,24 +119,24 @@ Useful environment variables:
 
 Open **Settings → Help & feedback**:
 
-- Describe the bug or feedback, then press **Send report** (when the report
-  relay is configured) to post a public GitHub issue without needing a GitHub
-  login.
-- **Preview** and **Copy report** build a redacted report you can inspect,
-  paste into a GitHub issue, or save. **Open GitHub issues** goes straight to
-  the issue chooser.
+- Describe the bug or feedback, then press **Send report**. It opens a GitHub
+  issue with a short summary prefilled and copies the full redacted report to
+  your clipboard — paste it into the issue if you want the log tail included,
+  then press **Submit new issue**. No token or setup is needed; submitting the
+  issue requires a GitHub account.
+- **Preview** and **Copy report** build the redacted report for inspection or
+  pasting anywhere. **Open GitHub issues** goes straight to the issue chooser.
 - Tick **Send diagnostics automatically when an error happens** if you want
   browser/server errors reported automatically. It is off by default.
 
 Reports never include card numbers, PINs, tokens, API keys, emails, library
-names, titles, or local paths: the app redacts them locally, and the bundled
-relay only holds a server-side GitHub token. Public GitHub issues are visible
-to everyone, so check the preview before posting.
+names, titles, or local paths: the app redacts them locally. Public GitHub
+issues are visible to everyone, so check the preview before posting.
 
-The maintainer deploys the relay once from the [`relay/`](relay/) folder and
-sets its URL in `service/appinfo.py` (or `YOTO_REPORT_URL` / the Settings
-relay field). Until a relay URL is configured, one-click sending is disabled
-and Copy report / Open GitHub issues still work.
+An optional [`relay/`](relay/) Cloudflare Worker is included for maintainers
+who later want Send report to post directly from the app without opening
+GitHub. It is not required for the default flow. If you deploy it, set its URL
+in `service/appinfo.py` (or `YOTO_REPORT_URL` / the Settings relay field).
 
 ## Tests
 

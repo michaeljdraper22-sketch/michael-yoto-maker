@@ -3541,8 +3541,8 @@
                   <option value="bug">Bug report</option>
                   <option value="feedback">Feedback or feature request</option>
                 </select></div>
-              <div><label>One-click sending</label>
-                <div class="inline"><span class="tag${cfg.diagnostics.relayConfigured ? ' good' : ''}" id="diagRelayTag">${cfg.diagnostics.relayConfigured ? 'Relay ready' : 'Not configured'}</span></div></div>
+              <div><label>Report button</label>
+                <div class="inline"><span class="tag good" id="diagRelayTag">${cfg.diagnostics.relayConfigured ? 'Relay ready' : 'GitHub issue'}</span></div></div>
             </div>
             <div class="row">
               <label>What happened?</label>
@@ -3568,10 +3568,12 @@
                  Cloudflare Worker lives in the <code>relay/</code> folder of the
                  project; its URL and GitHub token stay out of this app.</p>
             </details>
-            <p class="dim">Reports are redacted before they leave this PC: no card
-               numbers, PINs, tokens, API keys, emails, library names, titles or
-               local paths. They are posted as public GitHub issues. Automatic
-               reports are off by default.</p>
+            <p class="dim"><b>Send report</b> opens a GitHub issue with a short
+               summary prefilled and copies the full redacted report to your
+               clipboard to paste in — no account setup or token needed. Reports
+               are redacted before they leave this PC: no card numbers, PINs,
+               tokens, API keys, emails, library names, titles or local paths.
+               Automatic reports are off by default.</p>
           </section>
 
           <section>
@@ -3951,10 +3953,6 @@
         return ok;
       } catch (err) { return false; }
     };
-    if (diagSendBtn && !cfg.diagnostics.relayConfigured) {
-      diagSendBtn.disabled = true;
-      diagSendBtn.title = 'One-click sending is not configured yet — use Copy report or Open GitHub issues.';
-    }
     const diagPreviewBtn = $('#diagPreview', root);
     if (diagPreviewBtn) diagPreviewBtn.addEventListener('click', async () => {
       diagPreviewBtn.disabled = true;
@@ -3983,34 +3981,64 @@
         diagCopyBtn.disabled = false;
       }
     });
+    const diagShowIssue = (href, note, tail) => {
+      if (!diagStateEl) return;
+      diagStateEl.textContent = '';
+      if (note) diagStateEl.appendChild(document.createTextNode(note + ' '));
+      if (/^https?:\/\//i.test(String(href || ''))) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'linkbtn';
+        link.textContent = 'Open GitHub issue';
+        diagStateEl.appendChild(link);
+        if (tail) diagStateEl.appendChild(document.createTextNode(' ' + tail));
+      } else if (tail) {
+        diagStateEl.appendChild(document.createTextNode(tail));
+      }
+    };
+    const openGithubIssue = async (popup) => {
+      const data = await api('/api/diagnostics/issue', {
+        method: 'POST', body: JSON.stringify(diagPayload()),
+      });
+      const copied = await copyDiag(data.markdown || '');
+      const href = /^https?:\/\//i.test(String(data.issueUrl || '')) ? data.issueUrl : '';
+      if (popup && href) {
+        try { popup.opener = null; popup.location.href = href; } catch (err) { /* show link below */ }
+      } else if (href) {
+        const opened = window.open(href, '_blank', 'noopener');
+        if (!opened) popup = null;
+      }
+      diagShowIssue(href,
+        'Opened a prefilled GitHub issue.',
+        copied
+          ? 'Full report copied — paste it into the issue, then press Submit new issue.'
+          : 'Paste the report if you have it, then press Submit new issue.');
+    };
     if (diagSendBtn) diagSendBtn.addEventListener('click', async () => {
       diagSendBtn.disabled = true;
-      diagSetState('Sending report…');
+      const diagNow = (S.config && S.config.diagnostics) || {};
+      let popup = null;
+      diagSetState('Preparing report…');
       try {
-        const result = await api('/api/diagnostics/send', {
-          method: 'POST', body: JSON.stringify(diagPayload()),
-        });
-        if (diagStateEl) {
-          diagStateEl.textContent = (result.message || 'Report sent') + ' ';
-          const href = String(result.issueUrl || '');
-          if (/^https?:\/\//i.test(href)) {
-            const link = document.createElement('a');
-            link.href = href;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.className = 'linkbtn';
-            link.textContent = 'View issue';
-            diagStateEl.appendChild(link);
-          }
+        if (diagNow.relayConfigured) {
+          try {
+            const result = await api('/api/diagnostics/send', {
+              method: 'POST', body: JSON.stringify(diagPayload()),
+            });
+            diagShowIssue(result.issueUrl, 'Report sent.', '');
+            applyConfig(await api('/api/config'));
+            return;
+          } catch (relayErr) { /* fall back to the free GitHub-issue path */ }
         }
-        applyConfig(await api('/api/config'));
+        popup = window.open('about:blank', '_blank');
+        await openGithubIssue(popup);
       } catch (err) {
-        diagSetState(err.message || 'Could not send the report.');
+        if (popup) { try { popup.close(); } catch (e) { /* ignore */ } }
+        diagSetState(err.message || 'Could not prepare the report.');
       } finally {
-        if (diagSendBtn) {
-          const fresh = S.config && S.config.diagnostics;
-          diagSendBtn.disabled = !(fresh && fresh.relayConfigured);
-        }
+        diagSendBtn.disabled = false;
       }
     });
     const diagIssuesBtn = $('#diagIssues', root);

@@ -527,6 +527,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 return self.error("Could not build the report: %s" % exc, 400)
 
+        if path == "/api/diagnostics/issue" and method == "POST":
+            body = self.body_json()
+            try:
+                return self.json(diagnostics.issue_link(
+                    str(body.get("category") or "bug"),
+                    str(body.get("message") or ""),
+                    client=body.get("client")))
+            except Exception as exc:  # noqa: BLE001
+                return self.error("Could not build the issue link: %s" % exc, 400)
+
         if path == "/api/diagnostics/send" and method == "POST":
             body = self.body_json()
             auto = bool(body.get("auto"))

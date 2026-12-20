@@ -146,6 +146,33 @@ def test_send_report_posts_redacted_payload_and_records_sent():
     assert saved["lastError"] == ""
 
 
+def test_issue_link_builds_prefilled_github_url_and_full_report():
+    _reset_config()
+    out = diagnostics.issue_link(
+        "feedback", "Please add X; card 4111111111111111",
+        client={
+            "view": "discover",
+            "crumbs": [{"text": "action search view=discover"}],
+            "errors": [{"type": "error", "message": "boom at "
+                        r"C:\Users\alice\config.json"}],
+        })
+    url = out["issueUrl"]
+    assert url.startswith(diagnostics.appinfo.GITHUB_REPO.join(
+        ["https://github.com/", "/issues/new?"]))
+    import urllib.parse
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    assert query["labels"] == ["feedback"]
+    assert query["title"][0].startswith("[Feedback] MYM ")
+    short_body = query["body"][0]
+    assert "4111111111111111" not in short_body
+    assert "alice" not in short_body
+    assert len(short_body) <= 3100
+    assert "What was reported" in short_body
+    assert "Recent actions" in short_body
+    assert "## What was reported" in out["markdown"]
+    assert len(out["markdown"]) >= len(short_body)
+
+
 def test_send_report_requires_relay_and_rate_limits_auto():
     _reset_config()
     try:
