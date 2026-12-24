@@ -10,9 +10,10 @@ the project folder. There is no build step and no npm.
 
 ## Features
 
-- **Discover:** search LibriVox, Internet Archive, YouTube, Libby/OverDrive,
-  Hoopla, Epic! (optional subscription), AudioBookBay / MyAnonamouse with a
-  debrid key, Stremio, or add your own files.
+- **Discover:** search by title or author, or switch to **Author only** for
+  author-indexed results. Narrow to one real service with the source chips
+  (LibriVox, Internet Archive, YouTube, Libby, Hoopla, AudioBookBay,
+  MyAnonamouse, Stremio or Epic!), or add your own files.
 - **Public libraries:** add one or more Libby libraries by name, city or ZIP,
   each with its own card number and PIN. Hoopla signs in through its own
   browser window so you can pick the library your card belongs to.
@@ -20,6 +21,14 @@ the project folder. There is no build step and no npm.
   MP3s, choose bitrate, and keep the original downloads.
 - **Yoto:** connect your Yoto account with OAuth, browse and edit the Yoto
   Library, publish cards, and manage icons.
+- **Pixel Art Lab (Icon Lab):** design 16×16 icons chapter by chapter, starting
+  from real story evidence and clean references. Generate four local source
+  illustrations, rework with notes, compare the official Soft / Balanced /
+  Crisp / Crisp+ × Classic / Vivid ladder at true icon size, save winners, and
+  separately approve or roll back any real card change.
+- **Cover Art Lab:** retrieve and compare higher-quality portrait cover art,
+  keep provenance for candidates, and export 720 × 1141 print masters for CR80
+  covers. It is separate from the 16px icon workflow and never uploads to Yoto.
 - **Sheet Studio:** exact-size PDF export for ISO CR80 cards, 9-up sheets on
   US Letter or A4, layers, and `.mym` project save/open.
 - **Downloads and borrowing:** queue jobs, download Libby audiobooks as MP3,
@@ -76,6 +85,44 @@ Libby and Hoopla are common US public-library platforms, but availability
 varies by library: some offer Libby, some Hoopla, some both, and some neither.
 MYM only searches the libraries and accounts you configure.
 
+## Pixel Art Lab quick start
+
+Open **Pixel icons** from Home, My Cards, or Yoto Library. The full guide is
+[docs/PIXEL-ART-LAB.md](docs/PIXEL-ART-LAB.md).
+
+1. **Choose one book and chapter.** Adding a book from your Yoto Library is
+   local and read-only; it snapshots the original icon and never starts a model
+   on its own. Use the chapter list or select chapters and press **Load
+   selected** to queue missing four-source sets.
+2. **Ground the brief before generating.** Prefer actual saved illustrations
+   or page-specific notes for the character look and story beat. A per-track
+   transcript/digest is better than a cover or title. If the automatic brief
+   picked the wrong beat, edit it or supply a better reference.
+3. **Decide one readable idea.** A distinctive prop, animal, close-up, or very
+   simple action usually beats a crowded cast portrait. For a plain object
+   emblem, no reference image is fine. For a character, add/crop a clean
+   likeness image: set **character likeness** and **must use**, and note what
+   to copy versus ignore. Pause typographic covers or unrelated pictures.
+4. **Press New set of 4 and inspect all four sources.** Check the subject,
+   count, colours, and key prop first; reject lettering, extra characters, or a
+   duplicated hero. If one is almost right, use **Rework with notes** once with
+   specific visual feedback. If the idea itself is noise at tiny size, change
+   the idea instead of polishing it endlessly.
+5. **Click the best source, then Make icon options →.** Compare Soft,
+   Balanced, Crisp, and Crisp+ in Classic and Vivid at enlarged scale and at
+   real 16px on warm, light, and dark fields. Crisp is a starting point, not a
+   rule: Balanced or Soft can save a face; Classic can protect cream/white;
+   Crisp+ often over-darkens. Choose what reads best, not a default.
+6. **Click the winning icon to reach Final.** Open **Winners** and press
+   **Accept chosen** to save your choices locally. This is not publishing.
+   **Replace on Yoto… → Approve → Apply** is a separate, explicit action with
+   backup and rollback; normal curation never touches the live card.
+
+Source generation needs a local MiniMax-H3-Image (`sd.cpp`) or Qwen-Image-Edit
+(ComfyUI) installation; model weights are not bundled in this repository.
+See the guide for the exact files and `ICONLAB_*` environment variables. The
+pixel finisher itself is local CPU code and needs only Pillow + NumPy.
+
 ## Where your data lives
 
 Nothing personal is stored in this repository.
@@ -84,6 +131,8 @@ Nothing personal is stored in this repository.
 |---|---|
 | Settings, accounts, library cards/PINs, Yoto tokens | `%USERPROFILE%\.yoto-maker\config.json` on Windows, `~/.yoto-maker/config.json` elsewhere |
 | Download jobs and audio | `%USERPROFILE%\.yoto-maker\jobs` by default (change in Settings) |
+| Pixel Art Lab projects, raw sources, candidates and history | `%USERPROFILE%\.yoto-maker\iconlab` (`ICONLAB_DATA` overrides) |
+| Local image-model weights and `sd.cpp` runtime | `%USERPROFILE%\.yoto-maker\models` and `%USERPROFILE%\.yoto-maker\tools` (`ICONLAB_H3_MODEL_DIR`, `ICONLAB_SDCPP_DIR`) |
 | Hoopla sign-in browser profile | `%LOCALAPPDATA%\Michael Yoto Maker\library-profile` on Windows, or `YOTO_PROFILE_DIR` if set |
 | Browser autosave for Sheet Studio | Your browser's IndexedDB/local storage |
 
@@ -147,9 +196,13 @@ python tests/test_libby.py
 python tests/test_hoopla.py
 python tests/test_accounts.py
 python tests/test_diagnostics.py
+python tests/test_search.py
+python tests/test_iconlab.py
+python tests/test_coverlab.py
+python tests/test_job_recovery.py
 ```
 
-(There are 19 `tests/test_*.py` modules in this repository; run them all with
+(There are 23 `tests/test_*.py` modules in this repository; run them all with
 a shell loop if you want the full suite.)
 
 ## Project layout
@@ -160,6 +213,7 @@ css/                editor + app styling
 js/                 frontend modules (Discover, cards, icons, Sheet Studio, …)
 server.py           local HTTP service and API routes
 service/            Python pipeline: sources, Libby, Hoopla, jobs, Yoto, audio, art
+docs/               user guide and release notes
 assets/             app icons
 tests/              offline unit tests and fixtures
 relay/              optional Cloudflare Worker for one-click report sending

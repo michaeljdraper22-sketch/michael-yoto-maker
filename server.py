@@ -38,8 +38,8 @@ _PHONE_KEY = ""
 sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from service import (appinfo, audio, config, debrid, diagnostics,  # noqa: E402
-                         holdwatch, hoopla, iconreview, jobs, libby, library,
+    from service import (appinfo, audio, config, coverlab, debrid, diagnostics,  # noqa: E402
+                         holdwatch, hoopla, iconlab, iconreview, jobs, libby, library,
                          sources, stremio, yotolib, youtube, yoto)
     from service.util import human_size  # noqa: E402
 except ImportError as exc:  # pragma: no cover - first-run experience
@@ -420,11 +420,67 @@ class Handler(BaseHTTPRequestHandler):
             _SERVER_LOG.exception("Unhandled DELETE %s", path)
             self.error(f"{type(exc).__name__}: {exc}", 500)
 
+    def do_PATCH(self):
+        path, query = self.route()
+        try:
+            if self._phone_gate(path, query):
+                return
+            if path.startswith("/api/"):
+                return self.handle_api("PATCH", path, query)
+            self.error("Not found", 404)
+        except Exception as exc:
+            traceback.print_exc()
+            _SERVER_LOG.exception("Unhandled PATCH %s", path)
+            self.error(f"{type(exc).__name__}: {exc}", 500)
+
     def do_HEAD(self):
         return self.do_GET()
 
     # -- API ------------------------------------------------------------
+    def handle_iconlab(self, method: str, path: str, query: dict):
+        """Adapt the local HTTP handler to the HTTP-agnostic Icon Lab API.
+
+        Reference uploads are raw image bytes (not multipart) with metadata in
+        ASCII X-Iconlab-* headers; everything else is small JSON.  No route
+        here starts a model except the explicit POST .../jobs or jobs/resume.
+        """
+        body = None
+        raw = None
+        upload = bool(re.match(r"^/api/iconlab/projects/[^/]+/references$", path)) and method == "POST"
+        if upload:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > iconlab.MAX_REFERENCE_BYTES:
+                _drain(self.rfile, length)
+                return self.error("That reference is larger than the 20 MB limit. Nothing was attached.", 413)
+            raw = self.rfile.read(length) if length > 0 else b""
+        elif method in ("POST", "PATCH", "PUT"):
+            body = self.body_json()
+        try:
+            result = iconlab.dispatch(method, path, query, body, raw=raw, headers=dict(self.headers.items()))
+        except iconlab.IconLabError as exc:
+            return self.error(str(exc), exc.status)
+        except Exception as exc:  # decode/validation failures in a local action
+            traceback.print_exc()
+            return self.error(f"Icon Lab action failed: {type(exc).__name__}: {exc}", 500)
+        if isinstance(result, dict) and "__file__" in result:
+            return self.serve_file(result["__file__"], result.get("mime") or "application/octet-stream")
+        return self.json(result)
+
     def handle_api(self, method: str, path: str, query: dict):
+        if path == "/api/iconlab" or path.startswith("/api/iconlab/"):
+            return self.handle_iconlab(method, path, query)
+        if path == "/api/coverlab" or path.startswith("/api/coverlab/"):
+            try:
+                body = self.body_json() if method in ("POST", "PATCH", "PUT") else None
+                result = coverlab.dispatch(method, path, query, body)
+            except coverlab.CoverLabError as exc:
+                return self.error(str(exc), exc.status)
+            except Exception as exc:
+                traceback.print_exc()
+                return self.error(f"Cover Art Lab action failed: {type(exc).__name__}: {exc}", 500)
+            if isinstance(result, dict) and "__file__" in result:
+                return self.serve_file(result["__file__"], result.get("mime") or "application/octet-stream")
+            return self.json(result)
         job_match = re.match(r"^/api/job/([A-Za-z0-9._-]+)(/.*)?$", path)
         library_match = re.match(r"^/api/library/([^/]+)(/.*)?$", path)
         yoto_card_match = re.match(r"^/api/yoto/card/([A-Za-z0-9._-]+)(/.*)?$", path)
@@ -582,14 +638,18 @@ class Handler(BaseHTTPRequestHandler):
             source_list = (query.get("sources") or
                            ["librivox,archive,youtube,abb,mam,stremio,epic,overdrive,hoopla"])[0]
             chosen = tuple(s.strip() for s in source_list.split(",") if s.strip())
+            field = sources.normalize_search_field(
+                (query.get("field") or ["auto"])[0])
             try:
                 limit = max(1, min(60, int((query.get("limit") or ["20"])[0])))
             except ValueError:
                 limit = 20
             lib_slugs = libby.configured_slugs()
             diagnostics.usage("search")
-            diagnostics.crumb("search sources=%s" % ",".join(chosen))
-            result = sources.search(text, sources=chosen, limit=limit, library_slug=lib_slugs)
+            diagnostics.crumb("search sources=%s field=%s"
+                              % (",".join(chosen), field))
+            result = sources.search(text, sources=chosen, limit=limit,
+                                    library_slug=lib_slugs, field=field)
             if "hoopla" not in chosen:
                 result["hoopla"] = None
             return self.json(result)
@@ -650,15 +710,18 @@ class Handler(BaseHTTPRequestHandler):
             # (~5 s first time, cached after), which is why the panel asks for
             # it separately instead of blocking the main search.
             text = (query.get("q") or [""])[0]
+            field = sources.normalize_search_field(
+                (query.get("field") or ["auto"])[0])
             try:
                 limit = max(1, min(48, int((query.get("limit") or ["24"])[0])))
             except ValueError:
                 limit = 24
             return self.json({
                 "query": text,
+                "field": field,
                 "available": sources.hoopla_available(),
                 "captureAvailable": hoopla.capture_available(),
-                "results": sources.hoopla_search(text, limit),
+                "results": sources.hoopla_search(text, limit, field=field),
             })
 
         if path == "/api/hoopla/capture" and method == "POST":
@@ -1690,11 +1753,13 @@ def main() -> int:
     diagnostics.setup()
     diagnostics.crumb("server startup")
     jobs.load_all()
+    iconlab.startup()
     mimetypes.add_type("font/woff2", ".woff2")
     _legacy_redirect()
     try:
         server = Server((HOST, PORT), Handler)
     except OSError as exc:
+        iconlab.shutdown()
         diagnostics.shutdown()
         print(f"\n  Port {PORT} is already in use ({exc}).")
         print("  Close the other Michael Yoto Maker window and try again.\n")
@@ -1712,6 +1777,7 @@ def main() -> int:
         pass
     finally:
         server.server_close()
+        iconlab.shutdown()
         diagnostics.shutdown()
     return 0
 

@@ -17,7 +17,9 @@
   const S = {
     open: false,
     query: '',
+    field: 'auto',
     filter: 'all',
+    searchSeq: 0,
     results: null,
     hoopla: undefined,
     hooplaCaptureAvailable: true,
@@ -70,6 +72,40 @@
   const COLLECT_KEY = 'library.collect';
   const COLLECT_NAME_KEY = 'library.collectName';
   const BASKET_MAX = 200;
+
+  // Source chips are real services (not bundled "accounts" or "library"
+  // buckets). A selected chip is also sent to the API so a narrow search
+  // does not keep querying every other source in the background.
+  const SEARCH_SOURCES = [
+    'librivox', 'archive', 'youtube', 'abb', 'mam',
+    'stremio', 'epic', 'overdrive', 'hoopla',
+  ];
+  const FILTER_SOURCES = {
+    all: SEARCH_SOURCES,
+    librivox: ['librivox'],
+    archive: ['archive'],
+    youtube: ['youtube'],
+    overdrive: ['overdrive'],
+    hoopla: ['hoopla'],
+    abb: ['abb'],
+    mam: ['mam'],
+    stremio: ['stremio'],
+    epic: ['epic'],
+    saved: [],
+  };
+  const FILTER_LABEL = {
+    all: 'All sources',
+    librivox: 'LibriVox',
+    archive: 'Internet Archive',
+    youtube: 'YouTube',
+    overdrive: 'Libby',
+    hoopla: 'Hoopla',
+    abb: 'AudioBookBay',
+    mam: 'MyAnonamouse',
+    stremio: 'Stremio',
+    epic: 'Epic!',
+    saved: 'Saved',
+  };
 
   // Every playable source can share one card. Stremio episodes and torrent
   // books are queued through the debrid account inside the compile.
@@ -191,7 +227,7 @@
         <header class="lib-head">
           <div class="lib-title">
             <h1>Discover audio</h1>
-            <p>Search catalogues, YouTube and your accounts — or bring your own files. Everything you pick becomes a card.</p>
+            <p>Search titles or authors, source by source — or bring your own files. Everything you pick becomes a card.</p>
           </div>
           <div class="lib-head-actions">
             <button class="btn" id="libImport" title="Add audio files you already have on this PC">
@@ -211,6 +247,10 @@
           <svg class="lib-searchicon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <input id="libQuery" type="search" spellcheck="false" autocomplete="off"
                  placeholder="Title, author, or paste/drag a YouTube, AudioBookBay, MAM, Libby or OverDrive link">
+          <select id="libField" class="lib-field" aria-label="Search by" title="Search titles and authors together, or narrow to authors only">
+            <option value="auto">Title or author</option>
+            <option value="author">Author only</option>
+          </select>
           <button class="iconbtn" id="libLinksBtn" title="Paste YouTube, AudioBookBay, MAM, Libby, or OverDrive links"
                   aria-label="Paste YouTube, AudioBookBay, MAM, Libby, or OverDrive links">
             <svg viewBox="0 0 24 24"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.4 1.4M13.5 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
@@ -220,13 +260,16 @@
 
         <div class="lib-filters" id="libFilters">
           <button class="chip on" data-filter="all">All sources</button>
-          <button class="chip" data-filter="own">Free downloads</button>
-          <button class="chip" data-filter="videos">YouTube</button>
-          <button class="chip" data-filter="accounts">Your accounts</button>
+          <button class="chip" data-filter="librivox">LibriVox</button>
+          <button class="chip" data-filter="archive">Internet Archive</button>
+          <button class="chip" data-filter="youtube">YouTube</button>
+          <button class="chip" data-filter="overdrive">Libby</button>
+          <button class="chip" data-filter="hoopla">Hoopla</button>
+          <button class="chip" data-filter="abb">AudioBookBay</button>
+          <button class="chip" data-filter="mam">MyAnonamouse</button>
           <button class="chip" data-filter="stremio">Stremio</button>
           <button class="chip" data-filter="epic">Epic!</button>
           <button class="chip" data-filter="saved" id="libSavedChip">Saved</button>
-          <button class="chip" data-filter="library">My library</button>
           <button class="linkbtn lib-hint" id="libHint" type="button"></button>
           <button class="lib-collect" id="libCollect" aria-pressed="false"
                   title="Collect YouTube, LibriVox and Internet Archive files into one card">
@@ -348,6 +391,15 @@
       if (e.key === 'Enter') { e.preventDefault(); runSearch(); }
       e.stopPropagation();
     });
+    $('#libField').addEventListener('change', () => {
+      S.field = $('#libField').value === 'author' ? 'author' : 'auto';
+      paintSearchControls();
+      // Changing how to search an existing query should apply it right away.
+      const input = $('#libQuery');
+      if (input && input.value.trim() && !/^https?:\/\//i.test(input.value.trim())) {
+        runSearch();
+      }
+    });
     $('#libImport').addEventListener('click', importLocal);
     $('#libLinksBtn').addEventListener('click', openLinksDialog);
     $('#libSettings').addEventListener('click', openSettings);
@@ -367,9 +419,19 @@
     $('#libFilters').addEventListener('click', (e) => {
       const chip = e.target.closest('[data-filter]');
       if (!chip) return;
-      S.filter = chip.dataset.filter;
-      YM.$$('#libFilters .chip').forEach((c) => c.classList.toggle('on', c === chip));
-      renderResults();
+      const next = chip.dataset.filter;
+      if (!Object.prototype.hasOwnProperty.call(FILTER_SOURCES, next)) return;
+      const changed = S.filter !== next;
+      S.filter = next;
+      paintFilters();
+      const input = $('#libQuery');
+      // A source chip narrows the actual search, not just the rows already
+      // fetched. Saved is local, so it never needs another request.
+      if (changed && next !== 'saved' && S.query) {
+        runSearch((input && input.value.trim()) || S.query);
+      } else {
+        renderResults();
+      }
     });
     // Drag a URL from a browser tab (or the Libby web app) onto Discover,
     // or paste it into the box. Libby / OverDrive, YouTube and AudioBookBay /
@@ -442,6 +504,8 @@
     S.collect = !!prefsGet(COLLECT_KEY, false);
     S.collectName = String(prefsGet(COLLECT_NAME_KEY, '') || '');
     paintBasket();
+    paintFilters();
+    paintSearchControls();
     YM.App.exitCrop && YM.App.exitCrop();
     refreshConfig().then(() => {
       renderResults();
@@ -575,6 +639,26 @@
   /* search                                                             */
   /* ------------------------------------------------------------------ */
 
+  function paintFilters() {
+    YM.$$('#libFilters .chip[data-filter]').forEach((chip) => {
+      chip.classList.toggle('on', chip.dataset.filter === S.filter);
+    });
+  }
+
+  function paintSearchControls() {
+    const select = $('#libField');
+    if (select) select.value = S.field === 'author' ? 'author' : 'auto';
+    const input = $('#libQuery');
+    if (!input) return;
+    input.placeholder = S.field === 'author'
+      ? 'Author name — e.g. Harry Allard'
+      : 'Title, author, or paste/drag a YouTube, AudioBookBay, MAM, Libby or OverDrive link';
+  }
+
+  function filterSources(filter) {
+    return FILTER_SOURCES[filter] || SEARCH_SOURCES;
+  }
+
   async function runSearch(forced) {
     const input = $('#libQuery');
     const q = (forced || (input && input.value) || '').trim();
@@ -583,40 +667,62 @@
       if (input) input.focus();
       return;
     }
+    const select = $('#libField');
+    S.field = select && select.value === 'author' ? 'author' : 'auto';
+    const isLink = /^https?:\/\//i.test(q) || /^\/abss\//i.test(q);
+    // Pasted links are exact lookups and must not be hidden by a source chip
+    // left over from the previous search.
+    if (isLink) S.filter = 'all';
+    // Saved is a local view. Starting a new search from it returns to results.
+    if (S.filter === 'saved') S.filter = 'all';
+    paintFilters();
+    paintSearchControls();
+    const seq = ++S.searchSeq;
     S.query = q;
     S.hoopla = undefined;
+    S.hooplaUnavailable = false;
     S.loading = true;
     S.error = '';
     renderResults();
     try {
-      const data = await api('/api/search?q=' + encodeURIComponent(q) + '&limit=24');
+      const params = new URLSearchParams({ q, limit: '24' });
+      if (!isLink) params.set('sources', filterSources(S.filter).join(','));
+      params.set('field', S.field);
+      const data = await api('/api/search?' + params.toString());
+      if (seq !== S.searchSeq) return;
       S.results = data;
       if (data.errors && data.errors.length) S.error = data.errors.join(' · ');
     } catch (err) {
+      if (seq !== S.searchSeq) return;
       S.results = null;
       S.error = err.message;
     } finally {
-      S.loading = false;
-      renderResults();
-      renderHint();
-      // A pasted torrent post link is handled by the exact-lookup path;
-      // Hoopla has nothing to say about a URL (and its search drives a
-      // hidden Chrome, so don't start one for it).
-      if (!/^https?:\/\//i.test(q)) loadHoopla(q);
+      if (seq === S.searchSeq) {
+        S.loading = false;
+        renderResults();
+        renderHint();
+        // A pasted torrent post link is handled by the exact-lookup path;
+        // Hoopla has nothing to say about a URL (and its search drives a
+        // hidden Chrome, so don't start one for it).
+        const showHoopla = S.filter === 'all' || S.filter === 'hoopla';
+        if (!isLink && showHoopla) loadHoopla(q, S.field, seq);
+      }
     }
   }
 
   // Hoopla's catalogue is rendered, not an API: the service drives a hidden
   // Chrome and hands back the cards. Slow enough to keep off the main search.
-  async function loadHoopla(query) {
+  async function loadHoopla(query, field, seq) {
     try {
-      const data = await api('/api/hoopla?q=' + encodeURIComponent(query) + '&limit=24');
-      if (S.query !== query) return;
+      const params = new URLSearchParams({ q: query, limit: '24' });
+      if (field === 'author') params.set('field', 'author');
+      const data = await api('/api/hoopla?' + params.toString());
+      if (seq !== S.searchSeq) return;
       S.hoopla = data.results || [];
       S.hooplaUnavailable = data.available === false;
       S.hooplaCaptureAvailable = data.captureAvailable !== false;
     } catch (err) {
-      if (S.query !== query) return;
+      if (seq !== S.searchSeq) return;
       S.hoopla = null;
       S.hooplaUnavailable = false;
     }
@@ -1498,10 +1604,10 @@
   // the results the other sources returned. Those footnotes belong under
   // the section they name, so a Stremio search cannot show a LibriVox error.
   const ERROR_SECTIONS = {
-    'LibriVox': 'own', 'Internet Archive': 'own',
-    'YouTube': 'videos',
-    'AudioBookBay': 'accounts', 'MyAnonamouse': 'accounts',
-    'Stremio': 'stremio', 'Epic!': 'epic', 'Libby': 'library',
+    'LibriVox': 'librivox', 'Internet Archive': 'archive',
+    'YouTube': 'youtube',
+    'AudioBookBay': 'abb', 'MyAnonamouse': 'mam',
+    'Stremio': 'stremio', 'Epic!': 'epic', 'Libby': 'overdrive',
   };
 
   function searchErrors() {
@@ -1512,7 +1618,8 @@
     const r = S.results || {};
     return !((r.own || []).length || (r.accounts || []).length
       || (r.library || []).length || (r.videos || []).length
-      || (r.stremio || []).length || (r.epic || []).length);
+      || (r.stremio || []).length || (r.epic || []).length
+      || (S.hoopla || []).length);
   }
 
   function errorLabel(line) {
@@ -1536,13 +1643,37 @@
       ? `<p class="lib-note dim">${stray.map(esc).join(' · ')}</p>` : '';
   }
 
+  function sectionHead(label, count, cls) {
+    return `<div class="lib-section-head${cls ? ' ' + cls : ''}">
+        <span>${label}</span>
+        <span class="muted">${count}</span>
+      </div>`;
+  }
+
+  function countLabel(rows, empty) {
+    return rows.length ? String(rows.length) : (empty || 'none found');
+  }
+
+  // In the combined view, keep a quiet source to one line so the services
+  // that did find matches stay near the top. Its fuller setup/help text is
+  // still there as soon as you narrow to that source's chip.
+  function sourceEmpty(shortHtml, detailHtml) {
+    if (S.filter === 'all') {
+      return `<p class="lib-note dim lib-source-empty-inline">${shortHtml}</p>`;
+    }
+    return `<div class="lib-empty small"><p>${shortHtml}</p>${
+      detailHtml ? `<p class="dim">${detailHtml}</p>` : ''}</div>`;
+  }
+
   function renderResults() {
     const box = $('#libResults');
     if (!box) return;
 
     if (S.loading) {
-      const hasLibby = !!(S.config && S.config.library && Array.isArray(S.config.library.sources) && S.config.library.sources.length);
-      box.innerHTML = `<div class="lib-empty"><div class="spinner"></div><p>Searching LibriVox, Internet Archive, YouTube, AudioBookBay, Stremio, Epic!${hasLibby ? ' and Libby' : ''}…</p></div>`;
+      const where = S.filter === 'all' ? 'all sources' : (FILTER_LABEL[S.filter] || 'sources');
+      const how = S.field === 'author' ? 'authors only' : 'titles and authors';
+      box.innerHTML = `<div class="lib-empty"><div class="spinner"></div>
+        <p>Searching ${esc(where)} — ${how}…</p></div>`;
       return;
     }
     if (!S.results) {
@@ -1553,24 +1684,25 @@
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
           </div>
           <h3>Search once. Build one card.</h3>
-          <p>Type a title or author above — or paste/drag a YouTube, AudioBookBay, MAM,
-             Libby or OverDrive link. Search inside Libby, copy the book URL, and drop it
-             here to borrow, download and make a card, or return it. Free downloads come from
-             LibriVox and the Internet Archive; your accounts and Stremio resolve through
-             your own debrid account.</p>
+          <p>Type a title or author above, or switch <b>Title or author</b> to
+             <b>Author only</b> to narrow the results to one writer's works. Choose a
+             service chip to search just that source. You can also paste/drag a YouTube,
+             AudioBookBay, MAM, Libby or OverDrive link.</p>
           <div class="di-suggest">
             <span>Try</span>
             <button data-try="Winnie-the-Pooh">Winnie-the-Pooh</button>
             <button data-try="Alice in Wonderland">Alice in Wonderland</button>
             <button data-try="The Hobbit">The Hobbit</button>
             <button data-try="Dr. Seuss">Dr. Seuss</button>
+            <button data-try="Harry Allard">Harry Allard</button>
           </div>
           <div class="di-steps">
             <div><span>1</span><b>Pick from any source</b><em>Books, videos, files, torrents — one search box.</em></div>
             <div><span>2</span><b>One card or many</b><em>Turn on <b>One card</b>, tick stories, name it, then <b>Make card</b>.</em></div>
             <div><span>3</span><b>Art, then publish</b><em>Every card lands in My Cards for its cover, icons and upload.</em></div>
           </div>
-          <p class="di-note">LibriVox matches titles literally, so hyphenation counts:
+          <p class="di-note">Author only searches author indexes and filters the other
+             catalogues by author. LibriVox titles are literal, so hyphenation counts:
              try <b>Winnie-the-Pooh</b> rather than “Winnie the Pooh”.</p>
         </div>` + libbyLoansSection();
       return;
@@ -1619,86 +1751,125 @@
     }
     parts.push(strayErrorNote());
 
-    if (S.filter === 'all' || S.filter === 'own') {
-      parts.push(`<div class="lib-section-head"><span>Free downloads</span><span class="muted">${own.length}</span></div>`);
-      parts.push(sectionErrorNote('own'));
-      if (!own.length) {
-        parts.push(`<div class="lib-empty small">
-          <p>Nothing matched “${esc(S.query)}”.</p>
-          <p class="dim">LibriVox matches titles literally, so hyphenation counts. Try
-          <button class="linkbtn" data-try="Winnie the Pooh">Winnie the Pooh</button> or
-          <button class="linkbtn" data-try="Alice in Wonderland">Alice in Wonderland</button>.</p>
-        </div>`);
+    if (S.filter === 'all' || S.filter === 'librivox') {
+      const rows = own.filter((r) => r.source === 'librivox');
+      parts.push(sectionHead('LibriVox', countLabel(rows)));
+      parts.push(sectionErrorNote('librivox'));
+      if (rows.length) {
+        parts.push(rows.map((r) => resultCard(r, 'own')).join(''));
       } else {
-        parts.push(own.map((r) => resultCard(r, 'own')).join(''));
+        const short = S.field === 'author'
+          ? `No LibriVox audiobooks matched author “${esc(S.query)}”.`
+          : `Nothing matched “${esc(S.query)}” on LibriVox.`;
+        const detail = S.field === 'author'
+          ? `LibriVox only offers public-domain recordings. Switch to
+             <b>Title or author</b> or try another source chip above.`
+          : `LibriVox matches titles literally, so hyphenation counts. Try
+             <button class="linkbtn" data-try="Winnie the Pooh">Winnie the Pooh</button> or
+             <button class="linkbtn" data-try="Alice in Wonderland">Alice in Wonderland</button>.`;
+        parts.push(sourceEmpty(short, detail));
       }
     }
 
-    if (S.filter === 'all' || S.filter === 'videos') {
+    if (S.filter === 'all' || S.filter === 'archive') {
+      const rows = own.filter((r) => r.source === 'archive');
+      parts.push(sectionHead('Internet Archive', countLabel(rows)));
+      parts.push(sectionErrorNote('archive'));
+      if (rows.length) {
+        parts.push(rows.map((r) => resultCard(r, 'own')).join(''));
+      } else {
+        const short = S.field === 'author'
+          ? `No Internet Archive audio matched author “${esc(S.query)}”.`
+          : `Nothing matched “${esc(S.query)}” on Internet Archive.`;
+        parts.push(sourceEmpty(short,
+          `Internet Archive searches downloadable audio recordings.
+           Try fewer words or another source chip above.`));
+      }
+    }
+
+    if (S.filter === 'all' || S.filter === 'youtube') {
       const yt = S.results.youtube || {};
       const label = videos.length ? String(videos.length)
         : (yt.available === false ? 'yt-dlp missing'
           : (yt.error ? 'error' : 'none found'));
-      parts.push(`<div class="lib-section-head lib-section-videos">
-          <span>YouTube</span>
-          <span class="muted">${label}</span>
-        </div>`);
-      parts.push(sectionErrorNote('videos'));
+      parts.push(sectionHead('YouTube', label, 'lib-section-videos'));
+      parts.push(sectionErrorNote('youtube'));
       if (videos.length) {
         parts.push(videos.map((r) => resultCard(r, 'youtube')).join(''));
         parts.push(`<p class="lib-note dim">Tick a box and that episode joins the card
           being collected at the top; <b>Make card</b> turns the whole set into
           one multi-track card.</p>`);
       } else if (yt.available === false) {
-        parts.push(`<div class="lib-empty small">
-          <p>YouTube search needs yt-dlp.</p>
-          <p class="dim">Install it once: <code>python -m pip install yt-dlp</code> —
-             then reopen the app and search again.</p>
-        </div>`);
+        parts.push(sourceEmpty(
+          'YouTube search needs yt-dlp.',
+          'Install it once: <code>python -m pip install yt-dlp</code> — then reopen the app and search again.'));
       } else if (yt.error) {
-        parts.push(`<div class="lib-empty small"><p>${esc(yt.error)}</p></div>`);
+        parts.push(sourceEmpty(esc(yt.error), ''));
       } else if (!('youtube' in S.results)) {
         // An older local service is still running: it does not search YouTube
         // and has no /api/compile. Say so instead of pretending nothing matched.
-        parts.push(`<div class="lib-empty small">
-          <p>Restart Michael Yoto Maker to enable YouTube and the card basket.</p>
-        </div>`);
+        parts.push(sourceEmpty(
+          'Restart Michael Yoto Maker to enable YouTube and the card basket.', ''));
       } else {
-        parts.push(`<div class="lib-empty small">
-          <p>Nothing on YouTube matched “${esc(S.query)}”.</p>
-          <p class="dim">Try fewer words, or paste a playlist or channel URL with
-             the link button in the search bar.</p>
-        </div>`);
+        parts.push(sourceEmpty(
+          `Nothing on YouTube matched “${esc(S.query)}”.`,
+          `Try fewer words, or paste a playlist or channel URL with
+           the link button in the search bar.`));
       }
     }
 
-    if (S.filter === 'all' || S.filter === 'accounts') {
+    if (S.filter === 'all' || S.filter === 'abb') {
       const debridReady = !!(S.config && S.config.debrid && S.config.debrid.configured);
-      parts.push(`<div class="lib-section-head lib-section-accounts">
-          <span>Your accounts</span>
-          <span class="muted">${accounts.length ? accounts.length : (debridReady ? 'none found' : 'no debrid key set')}</span>
-        </div>`);
-      parts.push(sectionErrorNote('accounts'));
-      if (accounts.length) {
-        parts.push(accounts.map((r) => resultCard(r, 'account')).join(''));
+      const rows = accounts.filter((r) => r.source === 'abb');
+      parts.push(sectionHead(
+        'AudioBookBay', countLabel(rows, debridReady ? 'none found' : 'no debrid key set'),
+        'lib-section-accounts'));
+      parts.push(sectionErrorNote('abb'));
+      if (rows.length) {
+        parts.push(rows.map((r) => resultCard(r, 'account')).join(''));
       } else {
-        parts.push(`<div class="lib-empty small">
-          <p>${debridReady
-            ? 'AudioBookBay and MyAnonamouse had no matches.'
-            : 'Add a TorBox or Premiumize key in Settings to search torrent sources.'}</p>
-          <p class="dim">A book that is already cached on your account downloads
-             straight away; one that is not gets queued on the provider and the
-             job waits for it, then continues on its own.</p>
-        </div>`);
+        parts.push(sourceEmpty(
+          debridReady
+            ? (S.field === 'author'
+              ? `No AudioBookBay titles matched author “${esc(S.query)}”.`
+              : 'AudioBookBay had no matches.')
+            : 'Add a TorBox or Premiumize key in Settings to search torrent sources.',
+          `A book that is already cached on your account downloads
+           straight away; one that is not gets queued on the provider and the
+           job waits for it, then continues on its own.`));
+      }
+    }
+
+    if (S.filter === 'all' || S.filter === 'mam') {
+      const debridReady = !!(S.config && S.config.debrid && S.config.debrid.configured);
+      const mamReady = !!(S.config && S.config.mam && S.config.mam.configured);
+      const rows = accounts.filter((r) => r.source === 'mam');
+      const emptyLabel = !mamReady ? 'sign-in needed'
+        : (debridReady ? 'none found' : 'no debrid key set');
+      parts.push(sectionHead('MyAnonamouse', countLabel(rows, emptyLabel),
+        'lib-section-accounts'));
+      parts.push(sectionErrorNote('mam'));
+      if (rows.length) {
+        parts.push(rows.map((r) => resultCard(r, 'account')).join(''));
+      } else {
+        parts.push(sourceEmpty(
+          !mamReady
+            ? 'Sign in to MyAnonamouse in Settings to search its catalogue.'
+            : (debridReady
+              ? 'MyAnonamouse had no matches.'
+              : 'Add a TorBox or Premiumize key in Settings to use MyAnonamouse results.'),
+          `MyAnonamouse is a member-only audiobook catalogue. Search
+           uses your own account and resolves the chosen release through your
+           TorBox or Premiumize account.`));
       }
     }
 
     if (S.filter === 'all' || S.filter === 'stremio') {
       const debridReady = !!(S.config && S.config.debrid && S.config.debrid.configured);
-      parts.push(`<div class="lib-section-head lib-section-accounts">
-          <span>Stremio — film &amp; TV</span>
-          <span class="muted">${stremio.length ? stremio.length : (debridReady ? 'none found' : 'no debrid key set')}</span>
-        </div>`);
+      parts.push(sectionHead(
+        'Stremio — film &amp; TV',
+        countLabel(stremio, debridReady ? 'none found' : 'no debrid key set'),
+        'lib-section-accounts'));
       parts.push(sectionErrorNote('stremio'));
       if (stremio.length) {
         parts.push(stremio.map((r) => resultCard(r, 'stremio')).join(''));
@@ -1708,14 +1879,13 @@
           release; <b>Make this card</b> picks the best cached one. Series
           ask which episode first.</p>`);
       } else {
-        parts.push(`<div class="lib-empty small">
-          <p>${debridReady
+        parts.push(sourceEmpty(
+          debridReady
             ? 'Stremio had no catalog matches.'
-            : 'Add a TorBox or Premiumize key in Settings to use Stremio.'}</p>
-          <p class="dim">Stremio search reads the installed Stremio's stream
-             addons (Torrentio, Debridio, …) and resolves the chosen release
-             through your own debrid account.</p>
-        </div>`);
+            : 'Add a TorBox or Premiumize key in Settings to use Stremio.',
+          `Stremio search reads the installed Stremio's stream
+           addons (Torrentio, Debridio, …) and resolves the chosen release
+           through your own debrid account.`));
       }
     }
 
@@ -1732,23 +1902,23 @@
         parts.push(`<p class="lib-note dim">An <b>Audiobook</b> downloads chapter by
           chapter; a <b>Read to Me</b> book is joined page by page into one track.</p>`);
       } else {
-        parts.push(`<div class="lib-empty small">
-          <p>${ready ? 'Epic! had no matches.' : 'Add your Epic! email and password in Settings to search it.'}</p>
-          <p class="dim">Epic is a kids' subscription library: audiobooks and
-             read-to-me picture books, pulled down through your own account.</p>
-        </div>`);
+        parts.push(sourceEmpty(
+          ready
+            ? 'Epic! had no matches.'
+            : 'Add your Epic! email and password in Settings to search it.',
+          `Epic is a kids' subscription library: audiobooks and
+           read-to-me picture books, pulled down through your own account.`));
       }
     }
 
-    if (S.filter === 'all' || S.filter === 'library') {
+    if (S.filter === 'all' || S.filter === 'overdrive') {
       const libCfg = (S.config && S.config.library) || {};
       const libSources = Array.isArray(libCfg.sources) ? libCfg.sources : [];
       const libConfigured = libSources.length > 0;
-      parts.push(`<div class="lib-section-head lib-section-lib">
-          <span>At your library</span>
-          <span class="muted">${library.length ? '' : (libConfigured ? 'none found' : 'not configured')}</span>
-        </div>`);
-      parts.push(sectionErrorNote('library'));
+      parts.push(sectionHead(
+        'Libby', countLabel(library, libConfigured ? 'none found' : 'not configured'),
+        'lib-section-lib'));
+      parts.push(sectionErrorNote('overdrive'));
       if (library.length) {
         parts.push(library.map((r) => resultCard(r, 'library')).join(''));
         parts.push(`<p class="lib-note dim">Two steps: <b>Borrow</b> checks the
@@ -1762,44 +1932,45 @@
           the card for that library. You can also search inside Libby and drag
           or paste the book's URL into the search box above.</p>`);
       } else {
-        parts.push(`<div class="lib-empty small">
-          <p>${libConfigured
-            ? 'No Libby copies matched this search.'
-            : 'Add a Libby library to search what your library has.'}</p>
-          <p class="dim">Search your library's Libby catalog above, then borrow
-             an audiobook and press <b>Download &amp; Make Card</b>. Return it
-             when you are done; active loans stay in <b>Borrowed</b>.
-             Any file you already have also goes in through <b>Add my own files</b>.</p>
-          ${libConfigured ? '' : '<button class="btn small" data-act="settings" data-section="library" type="button">Add a Libby library</button>'}
-        </div>`);
+        parts.push(sourceEmpty(
+          libConfigured
+            ? (S.field === 'author'
+              ? `No Libby copies matched author “${esc(S.query)}”.`
+              : 'No Libby copies matched this search.')
+            : 'Add a Libby library to search what your library has.',
+          `Search your library's Libby catalog above, then borrow
+           an audiobook and press <b>Download &amp; Make Card</b>. Return it
+           when you are done; active loans stay in <b>Borrowed</b>.
+           Any file you already have also goes in through <b>Add my own files</b>.
+           ${libConfigured ? '' : '<button class="btn small" data-act="settings" data-section="library" type="button">Add a Libby library</button>'}`));
       }
-      if (S.results.hoopla) {
-        parts.push(`<div class="lib-section-head lib-section-lib">
-            <span>Hoopla</span>
-            <span class="muted">${S.hoopla === undefined ? 'searching…' : (S.hoopla === null ? 'unavailable' : (S.hoopla.length ? '' : 'none found'))}</span>
-          </div>`);
-        if (S.hoopla && S.hoopla.length) {
-          parts.push(S.hoopla.map((r) => resultCard(r, 'hoopla', libbyTwin(r))).join(''));
-          parts.push(`<p class="lib-note dim">Hoopla results merge <b>your Hoopla library</b>
-            with Hoopla's <b>full catalogue</b>. <b>Full Hoopla catalogue</b> rows were
-            not found at the library your Hoopla window is signed into, so Capture
-            only succeeds when that library offers them.</p>`);
-        } else if (S.hoopla !== undefined) {
-          parts.push(`<div class="lib-empty small">
-            <p>${S.hooplaUnavailable
-              ? 'Hoopla search needs Chrome and the websocket-client package.'
-              : (S.hoopla === null
-                ? 'Hoopla could not be searched just now.'
-                : 'Nothing at Hoopla matched this search.')}</p>
-            <p class="dim"><b>Capture</b> borrows the title at Hoopla if needed,
-               plays it muted in a background browser and records it into a card —
-               chapter names included. Titles on hold/waitlist can't be borrowed
-               until a copy is available. When a title is also at your library, the
-               card says <b>Play in this app</b>.</p>
-            ${S.config && S.config.hoopla && S.config.hoopla.configured
-              ? '' : '<button class="btn small" data-act="settings" data-section="hoopla" type="button">Connect Hoopla</button>'}
-          </div>`);
-        }
+    }
+
+    if (S.filter === 'all' || S.filter === 'hoopla') {
+      const hooplaStatus = S.hoopla === undefined ? 'searching…'
+        : (S.hoopla === null || S.hooplaUnavailable ? 'unavailable'
+          : (S.hoopla.length ? String(S.hoopla.length) : 'none found'));
+      parts.push(sectionHead('Hoopla', hooplaStatus, 'lib-section-lib'));
+      if (S.hoopla && S.hoopla.length) {
+        parts.push(S.hoopla.map((r) => resultCard(r, 'hoopla', libbyTwin(r))).join(''));
+        parts.push(`<p class="lib-note dim">Hoopla results merge <b>your Hoopla library</b>
+          with Hoopla's <b>full catalogue</b>. <b>Full Hoopla catalogue</b> rows were
+          not found at the library your Hoopla window is signed into, so Capture
+          only succeeds when that library offers them.</p>`);
+      } else if (S.hoopla !== undefined) {
+        parts.push(sourceEmpty(
+          S.hooplaUnavailable
+            ? 'Hoopla search needs Chrome and the websocket-client package.'
+            : (S.hoopla === null
+              ? 'Hoopla could not be searched just now.'
+              : 'Nothing at Hoopla matched this search.'),
+          `<b>Capture</b> borrows the title at Hoopla if needed,
+           plays it muted in a background browser and records it into a card —
+           chapter names included. Titles on hold/waitlist can't be borrowed
+           until a copy is available. When a title is also at your library, the
+           card says <b>Play in this app</b>.
+           ${S.config && S.config.hoopla && S.config.hoopla.configured
+             ? '' : '<button class="btn small" data-act="settings" data-section="hoopla" type="button">Connect Hoopla</button>'}`));
       }
     }
 

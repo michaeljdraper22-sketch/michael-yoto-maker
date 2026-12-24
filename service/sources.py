@@ -46,6 +46,12 @@ from . import config, debrid, mam as mam_client, youtube as youtube_client
 from . import epic as epic_client
 from . import libby as libby_client
 from . import stremio_source
+from .search_utils import (
+    author_matches,
+    author_relevance,
+    contains_all_words,
+    normalize_search_field,
+)
 from .util import (
     HTTPError,
     build_query,
@@ -212,9 +218,30 @@ def _librivox_book_from_record(book: dict) -> dict:
     }
 
 
-def search_librivox(query: str, limit: int = 20) -> list[dict]:
+def _librivox_author_term(query: str) -> str:
+    """The surname LibriVox's author parameter expects.
+
+    Its API searches last names (author=Twain works, author=Mark Twain does
+    not), so send the final surname and filter the full author afterwards.
+    A "Last, First" query also contributes only its surname.
+    """
+    text = " ".join(str(query or "").split())
+    if "," in text:
+        left, _sep, right = text.partition(",")
+        if left.strip() and right.strip():
+            text = left
+    words = text.split()
+    if not words:
+        return ""
+    return re.sub(r"[^\w'-]", "", words[-1], flags=re.UNICODE).strip("-'")
+
+
+def search_librivox(query: str, limit: int = 20,
+                    author: bool = False) -> list[dict]:
+    """Search LibriVox by title, or by author's surname then full name."""
     params = [
-        ("title", query),
+        ("author" if author else "title",
+         _librivox_author_term(query) if author else query),
         ("format", "json"),
         ("extended", "1"),
         ("limit", str(max(1, min(limit, 50)))),
@@ -232,7 +259,10 @@ def search_librivox(query: str, limit: int = 20) -> list[dict]:
     out = []
     for book in books:
         try:
-            out.append(_librivox_book_from_record(book))
+            row = _librivox_book_from_record(book)
+            if author and not author_matches(row.get("author"), query):
+                continue
+            out.append(row)
         except Exception:
             continue
     return out
@@ -251,8 +281,10 @@ def librivox_book(book_id: str) -> dict:
 # Internet Archive
 # --------------------------------------------------------------------------
 
-def search_archive(query: str, limit: int = 20, audio_only: bool = True) -> list[dict]:
-    clauses = [f'title:("{query}")']
+def search_archive(query: str, limit: int = 20, audio_only: bool = True,
+                   author: bool = False) -> list[dict]:
+    phrase = str(query or "").replace("\\", " ").replace('"', " ").strip()
+    clauses = [f'{"creator" if author else "title"}:("{phrase}")']
     if audio_only:
         clauses.append("mediatype:(audio)")
         clauses.append("format:(MP3)")
@@ -274,25 +306,26 @@ def search_archive(query: str, limit: int = 20, audio_only: bool = True) -> list
         if not ident:
             continue
         year = str(doc.get("year") or "")
-        out.append(
-            {
-                "id": f"archive:{ident}",
-                "source": "archive",
-                "sourceId": ident,
-                "title": _clean_text(doc.get("title")) or ident,
-                "author": _clean_text(_first(doc.get("creator"), "Unknown")),
-                "narrator": "",
-                "duration": parse_duration(doc.get("runtime")),
-                "chapters": 0,
-                "language": "",
-                "year": year,
-                "license": _license_label(doc.get("licenseurl")),
-                "licenseUrl": doc.get("licenseurl") or "",
-                "detailUrl": ARCHIVE_DETAILS + ident,
-                "description": "",
-                "downloads": int(doc.get("downloads") or 0),
-            }
-        )
+        row = {
+            "id": f"archive:{ident}",
+            "source": "archive",
+            "sourceId": ident,
+            "title": _clean_text(doc.get("title")) or ident,
+            "author": _clean_text(doc.get("creator")) or "Unknown",
+            "narrator": "",
+            "duration": parse_duration(doc.get("runtime")),
+            "chapters": 0,
+            "language": "",
+            "year": year,
+            "license": _license_label(doc.get("licenseurl")),
+            "licenseUrl": doc.get("licenseurl") or "",
+            "detailUrl": ARCHIVE_DETAILS + ident,
+            "description": "",
+            "downloads": int(doc.get("downloads") or 0),
+        }
+        if author and not author_matches(row.get("author"), query):
+            continue
+        out.append(row)
     return out
 
 
@@ -1131,7 +1164,8 @@ def _overdrive_item(media: dict, slug: str, query: str = "") -> dict:
 
 
 def overdrive_search(query: str, slug, limit: int = 12,
-                     errors: list | None = None) -> list[dict]:
+                     errors: list | None = None,
+                     field: str = "auto") -> list[dict]:
     """Search the user's Libby library catalog(s) (with loan status).
 
     The old OverDrive search page renders its results client-side now, so
@@ -1142,7 +1176,8 @@ def overdrive_search(query: str, slug, limit: int = 12,
     """
     if not slug:
         return []
-    return libby_client.search(query, limit=limit, errors=errors, slugs=slug)
+    return libby_client.search(query, limit=limit, errors=errors, slugs=slug,
+                               field=field)
 
 
 def hoopla_links(title: str) -> dict:
@@ -1163,7 +1198,7 @@ def hoopla_links(title: str) -> dict:
 # a visitor's view of a public page: no account, no player, no stream.
 
 _HOOPLA_TTL = 600.0
-_HOOPLA_CACHE: dict[str, tuple[float, list]] = {}
+_HOOPLA_CACHE: dict[tuple[str, str], tuple[float, list]] = {}
 _HOOPLA_LOCK = threading.Lock()
 _HOOPLA_PORT = 9310
 
@@ -1404,7 +1439,7 @@ def _fold_repeats(text: str) -> str:
     return re.sub(r"(.)\1+", r"\1", text or "")
 
 
-def _hoopla_rank(item: dict, query_norm: str) -> tuple:
+def _hoopla_rank(item: dict, query_norm: str, field: str = "auto") -> tuple:
     """Title/author match first, then English, library copies, audiobooks."""
     needles: list[str] = []
     for candidate in (query_norm, re.sub(r"\bdr\b", "doctor", query_norm)):
@@ -1429,14 +1464,16 @@ def _hoopla_rank(item: dict, query_norm: str) -> tuple:
 
     title_rel = score(_norm(item.get("title") or ""))
     author_rel = score(_norm(item.get("author") or ""))
-    # A title match beats an author match; an author match still beats an
-    # unrelated row Hoopla returned only because of a fuzzy keyword hit.
-    author_rel = 2 if author_rel <= 1 else 3
-    relevance = min(title_rel, author_rel)
     language = (item.get("language") or "").lower()
     translated = 1 if language and language not in ("english", "en") else 0
     catalog_only = 1 if item.get("catalogOnly") else 0
     kind = 0 if item.get("mediaType") == "audiobook" else 1
+    if field == "author":
+        return (author_rel, translated, catalog_only, kind)
+    # A title match beats an author match; an author match still beats an
+    # unrelated row Hoopla returned only because of a fuzzy keyword hit.
+    author_rel = 2 if author_rel <= 1 else 3
+    relevance = min(title_rel, author_rel)
     return (relevance, translated, catalog_only, kind)
 
 
@@ -1445,12 +1482,13 @@ def hoopla_available() -> bool:
     return True
 
 
-def hoopla_search(query: str, limit: int = 24) -> list[dict]:
+def hoopla_search(query: str, limit: int = 24, field: str = "auto") -> list[dict]:
     """What hoopla offers for this query. Cached; empty on any failure."""
+    field = normalize_search_field(field)
     text = (query or "").strip()
     if not text:
         return []
-    key = text.lower()
+    key = (field, text.lower())
     now = time.time()
     with _HOOPLA_LOCK:
         cached = _HOOPLA_CACHE.get(key)
@@ -1473,6 +1511,8 @@ def hoopla_search(query: str, limit: int = 24) -> list[dict]:
         item = _hoopla_normalise(card)
         if not item or item["id"] in seen:
             continue
+        if field == "author" and not author_matches(item.get("author"), text):
+            continue
         if card.get("signedIn"):
             if not item.get("available", True) and not item.get("held"):
                 # Hide titles the user's Hoopla library cannot lend right now
@@ -1485,7 +1525,7 @@ def hoopla_search(query: str, limit: int = 24) -> list[dict]:
         results.append(item)
     # sort() is stable, so page order survives inside each bucket.
     query_norm = _norm(text)
-    results.sort(key=lambda item: _hoopla_rank(item, query_norm))
+    results.sort(key=lambda item: _hoopla_rank(item, query_norm, field))
     with _HOOPLA_LOCK:
         _HOOPLA_CACHE[key] = (now, results)
     return results[:limit]
@@ -1500,7 +1540,7 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 
 
-def _relevance(result: dict, query: str) -> float:
+def _title_relevance(result: dict, query: str) -> float:
     """How close a result's title is to what was asked for.
 
     Substring matching alone lets radio episodes and theme songs that merely
@@ -1532,6 +1572,16 @@ def _relevance(result: dict, query: str) -> float:
     if result.get("source") == "archive":
         base += min(8.0, (result.get("downloads") or 0) / 25_000.0)
     return max(0.0, base)
+
+
+def _relevance(result: dict, query: str, field: str = "auto") -> float:
+    """Rank a result for title-or-author search, or for an author-only one."""
+    if field == "author":
+        return author_relevance(result.get("author"), query)
+    title_score = _title_relevance(result, query)
+    if field == "auto":
+        return max(title_score, author_relevance(result.get("author"), query))
+    return title_score
 
 
 def _result_archive_id(result: dict) -> str:
@@ -1645,7 +1695,7 @@ def _collapse_mirrors(results: list[dict]) -> list[dict]:
 
 
 def _search_accounts(query: str, sources, limit: int,
-                     errors: list[str]) -> list[dict]:
+                     errors: list[str], field: str = "auto") -> list[dict]:
     """AudioBookBay + MyAnonamouse in parallel, with a deadline.
 
     These sites are scraped, so they are slower and more fragile than the
@@ -1691,33 +1741,49 @@ def _search_accounts(query: str, sources, limit: int,
         if row["id"] in seen:
             continue
         seen.add(row["id"])
-        row["score"] = round(_relevance(row, query), 1)
+        if field == "author":
+            # MAM supplies author metadata. ABB search cards do not, but ABB
+            # titles normally carry the writer's name; use the title as the
+            # fallback so fuzzy body-text hits (e.g. an anthology that merely
+            # mentions the author) do not leak into an author-only search.
+            if row.get("author"):
+                if not author_matches(row.get("author"), query):
+                    continue
+            elif not contains_all_words(row.get("title"), query):
+                continue
+        row["score"] = round(_relevance(row, query, field), 1)
         rows.append(row)
     rows.sort(key=lambda r: -r["score"])
     return rows[:max(limit, 8)]
 
 
 def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
-           limit: int = 24, library_slug: str = "", enrich: bool = True) -> dict:
+           limit: int = 24, library_slug: str = "", enrich: bool = True,
+           field: str = "auto") -> dict:
+    field = normalize_search_field(field)
     query = (query or "").strip()
     if not query:
         return {"query": query, "own": [], "accounts": [], "library": [],
                 "videos": [], "stremio": [], "epic": [], "youtube": None,
-                "errors": []}
+                "errors": [], "field": field}
 
     # A pasted AudioBookBay post link is an exact lookup, not a search:
     # ABB's title search cannot reach a typo'd slug, but the link can.
     if "abb" in sources:
         post_url = abb_post_url(query)
         if post_url:
-            return _search_abb_link(post_url)
+            result = _search_abb_link(post_url)
+            result["field"] = field
+            return result
 
     # Same for a MyAnonamouse torrent link (/t/<id>, ?tid=…): MAM is
     # login-gated, so the lookup proves the session before it shows a row.
     if "mam" in sources:
         mam_id = mam_client.torrent_id_from_url(query)
         if mam_id:
-            return _search_mam_link(mam_id)
+            result = _search_mam_link(mam_id)
+            result["field"] = field
+            return result
 
     # A Libby / OverDrive URL copied or dragged from the Libby app or the
     # library website is an exact lookup too: resolve its title id (or its
@@ -1735,7 +1801,7 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
                 "query": query, "tried": [], "own": [], "accounts": [],
                 "library": [], "videos": [], "stremio": [], "epic": [],
                 "youtube": None, "hoopla": None, "errors": link_errors,
-                "directLink": "libby",
+                "directLink": "libby", "field": field,
             }
             if link.get("query"):
                 base["query"] = link["query"]
@@ -1758,7 +1824,7 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             "query": query, "tried": [], "own": [], "accounts": [],
             "library": [], "videos": [], "stremio": [], "epic": [],
             "youtube": yt_state, "hoopla": None, "errors": [],
-            "directLink": "youtube",
+            "directLink": "youtube", "field": field,
         }
         if not state.get("available"):
             yt_state["error"] = state.get("error", "")
@@ -1784,9 +1850,13 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
     errors: list[str] = []
     tried: list[str] = []
 
+    # Author-only search goes straight to the author indexes. In auto mode,
+    # also try the author index once: title-only catalogues otherwise miss
+    # obvious queries such as "Harry Allard" and "Roald Dahl".
+    variants = [] if field == "author" else _query_variants(query)
     # Stop expanding once there is enough to choose from; each variant costs
     # two more upstream calls.
-    for variant in _query_variants(query):
+    for variant in variants:
         tried.append(variant)
         if "librivox" in sources:
             try:
@@ -1802,6 +1872,25 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
         # archive.org alone will happily fill the list with near-duplicates.
         if len({r["id"] for r in own}) >= max(8, limit // 2) and len(tried) >= 2:
             break
+
+    if field in ("author", "auto"):
+        if query not in tried:
+            tried.append(query)
+        if "librivox" in sources:
+            try:
+                own.extend(search_librivox(query, limit=max(8, limit // 2),
+                                           author=True))
+            except Exception as exc:
+                errors.append(_error_line("LibriVox", exc))
+        if "archive" in sources:
+            try:
+                own.extend(search_archive(query, limit=max(8, limit // 2),
+                                          author=True))
+            except Exception as exc:
+                errors.append(_error_line("Internet Archive", exc))
+    if field == "author":
+        own = [row for row in own
+               if author_matches(row.get("author"), query)]
 
     # One recording can appear as both a LibriVox book and its archive.org
     # item, and a later query variant can surface the LibriVox row after the
@@ -1826,12 +1915,12 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             seen[key] = survivor
         survivor["downloads"] = max(survivor.get("downloads") or 0, dropped.get("downloads") or 0)
         # The dropped row often carried the cover and blurb; keep them.
-        for field in ("cover", "description", "licenseUrl"):
-            if not survivor.get(field) and dropped.get(field):
-                survivor[field] = dropped[field]
+        for extra in ("cover", "description", "licenseUrl"):
+            if not survivor.get(extra) and dropped.get(extra):
+                survivor[extra] = dropped[extra]
 
     for result in merged:
-        result["score"] = round(_relevance(result, query), 1)
+        result["score"] = round(_relevance(result, query, field), 1)
     merged.sort(key=lambda r: (-r["score"], -(r.get("downloads") or 0)))
     merged = [r for r in merged if r["score"] >= 45] or merged
     merged = merged[:limit]
@@ -1849,7 +1938,8 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
     # Torrent accounts live in their own section: they are neither public
     # domain nor library loans, and they carry a different licence line.
     if "abb" in sources or "mam" in sources:
-        accounts = _search_accounts(query, sources, max(8, limit // 2), errors)
+        accounts = _search_accounts(
+            query, sources, max(8, limit // 2), errors, field=field)
 
     # Stremio sits in its own section: it is film/TV catalog content, and
     # its results carry an episode picker instead of a book's chapter list.
@@ -1867,6 +1957,9 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
         try:
             epic_rows = epic_client.client().search(
                 query, limit=max(8, min(24, limit // 2)))
+            if field == "author":
+                epic_rows = [row for row in epic_rows
+                             if author_matches(row.get("author"), query)]
         except Exception as exc:  # noqa: BLE001 - labelled for the panel
             errors.append(_error_line("Epic!", exc))
 
@@ -1877,9 +1970,9 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             # drop author searches (e.g. "Roald Dahl" losing his novels).
             library = overdrive_search(
                 query, library_slug, limit=max(12, min(24, limit)),
-                errors=errors)
+                errors=errors, field=field)
             for result in library:
-                result["score"] = round(_relevance(result, query), 1)
+                result["score"] = round(_relevance(result, query, field), 1)
         except Exception as exc:
             errors.append(_error_line("Libby", exc))
 
@@ -1893,14 +1986,20 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             youtube_state["error"] = state.get("error", "")
         else:
             try:
+                # Read-along channels title their videos with the book, not
+                # always the author. An author-only search needs a deeper
+                # slice (e.g. Harry Allard's less frequent Stupids videos).
+                video_limit = (max(12, min(24, limit)) if field == "author"
+                               else max(8, min(16, limit // 2)))
                 videos = youtube_client.search(
-                    query, limit=max(8, min(16, limit // 2)))
+                    query, limit=video_limit)
             except Exception as exc:  # noqa: BLE001 - labelled for the panel
                 youtube_state["error"] = str(exc)
                 errors.append(_error_line("YouTube", exc))
 
     return {
         "query": query,
+        "field": field,
         "tried": tried,
         "own": merged,
         "accounts": accounts,

@@ -43,6 +43,7 @@
   let renderQueued = false;
   let historyOnceTag = null;
   let historyOnceTime = 0;
+  let atlasData = null;
 
   /* ------------------------------------------------------------------ */
   /* small helpers                                                      */
@@ -1482,6 +1483,7 @@
     S.view.zoom = 1;
     S.view.panX = 0;
     S.view.panY = 0;
+    updateAtlasBar();
     if (YM.UI) {
       YM.UI.setProjectName(p.name);
       YM.UI.buildCardNav();
@@ -1871,6 +1873,25 @@
     document.getElementById('zoomLabel').addEventListener('click', zoomFit);
     document.getElementById('btnHelp').addEventListener('click', () => YM.UI.openHelp());
     document.getElementById('btnPageSetup').addEventListener('click', () => YM.UI.openPageSetup());
+    const atlasPrev = document.getElementById('atlasPrev');
+    const atlasNext = document.getElementById('atlasNext');
+    const atlasSelect = document.getElementById('atlasPageSelect');
+    const atlasBrowse = document.getElementById('atlasBrowse');
+    const btnOpenAtlas = document.getElementById('btnOpenAtlas');
+    if (atlasPrev) atlasPrev.addEventListener('click', () => {
+      const p = S.project && S.project._atlas ? Number(S.project._atlas.page) || 1 : 1;
+      openCoverAtlasPage(p - 1);
+    });
+    if (atlasNext) atlasNext.addEventListener('click', () => {
+      const p = S.project && S.project._atlas ? Number(S.project._atlas.page) || 1 : 1;
+      openCoverAtlasPage(p + 1);
+    });
+    if (atlasSelect) atlasSelect.addEventListener('change', () => openCoverAtlasPage(Number(atlasSelect.value)));
+    if (atlasBrowse) atlasBrowse.addEventListener('click', openAtlasBrowser);
+    if (btnOpenAtlas) btnOpenAtlas.addEventListener('click', async () => {
+      const data = await loadAtlasBundle();
+      if (data) openCoverAtlasPage(S.project && S.project._atlas ? S.project._atlas.page : 1);
+    });
     document.getElementById('btnNew').addEventListener('click', () => YM.UI.openNew());
     document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileProject').click());
     document.getElementById('btnSave').addEventListener('click', saveFile);
@@ -1997,6 +2018,145 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Cover Atlas — a bundled, multi-page Yoto cover collection          */
+  /* ------------------------------------------------------------------ */
+
+  async function loadAtlasBundle() {
+    if (atlasData) return atlasData;
+    try {
+      const res = await fetch('/cover-atlas/atlas.json', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.pages) || !data.pages.length) return null;
+      atlasData = data;
+      return atlasData;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function atlasInfo() {
+    if (!atlasData) return null;
+    return {
+      title: atlasData.title || 'Yoto Book Cover Atlas',
+      total: atlasData.pages.length,
+      count: atlasData.count || 0,
+      source: atlasData.coverCount || 0,
+      pdf: atlasData.pdf || '/cover-atlas/Yoto-Book-Cover-Atlas.pdf',
+    };
+  }
+
+  function updateAtlasBar() {
+    const bar = document.getElementById('atlasBar');
+    const openBtn = document.getElementById('btnOpenAtlas');
+    const info = atlasInfo();
+    const meta = S.project && S.project._atlas;
+    if (openBtn) openBtn.classList.toggle('hidden', !info);
+    if (!bar) return;
+    if (!info || !meta) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const countEl = document.getElementById('atlasCount');
+    if (countEl) countEl.textContent = `${info.count} covers · CR80 stickers`;
+    const pdfEl = document.getElementById('atlasPdf');
+    if (pdfEl) pdfEl.href = info.pdf;
+    const page = Math.max(1, Math.min(info.total, Number(meta.page) || 1));
+    const sel = document.getElementById('atlasPageSelect');
+    if (sel) {
+      if (sel.options.length !== info.total) {
+        sel.innerHTML = '';
+        (atlasData.pages || []).forEach((p, i) => {
+          const opt = document.createElement('option');
+          opt.value = String(i + 1);
+          const a = i * 9 + 1;
+          const b = Math.min(i * 9 + 9, info.count);
+          opt.textContent = `Page ${String(i + 1).padStart(2, '0')} · cards ${a}–${b}`;
+          sel.appendChild(opt);
+        });
+      }
+      sel.value = String(page);
+    }
+    const prev = document.getElementById('atlasPrev');
+    const next = document.getElementById('atlasNext');
+    if (prev) prev.disabled = page <= 1;
+    if (next) next.disabled = page >= info.total;
+    const label = document.getElementById('atlasLabel');
+    if (label) label.textContent = `${String(page).padStart(2, '0')} / ${String(info.total).padStart(2, '0')}`;
+  }
+
+  async function openCoverAtlasPage(index) {
+    const data = await loadAtlasBundle();
+    if (!data) {
+      YM.toast('Cover Atlas is not installed yet', 'err');
+      return false;
+    }
+    const i = Math.max(1, Math.min(data.pages.length, Number(index) || 1));
+    const raw = YM.clone(data.pages[i - 1]);
+    raw._atlas = { page: i, total: data.pages.length, title: data.title, count: data.count };
+    if (!loadProjectObj(raw, { silentToast: true })) return false;
+    YM.toast(`Cover Atlas · page ${i} of ${data.pages.length}`, 'good', 1400);
+    return true;
+  }
+
+  function openAtlasBrowser() {
+    const info = atlasInfo();
+    if (!info) return;
+    const existing = document.getElementById('atlasBrowser');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'atlasBrowser';
+    overlay.className = 'atlas-overlay';
+    overlay.innerHTML =
+      '<section class="atlas-browser" role="dialog" aria-modal="true" aria-label="Yoto Book Cover Atlas">' +
+      '<header><div><h2>' + YM.esc(info.title) + '</h2><p>' + info.count + ' covers across ' + info.total + ' printable sheets · CR80 / Yoto card size</p></div>' +
+      '<div class="atlas-tools"><input id="atlasSearch" type="search" placeholder="Search title or author…" spellcheck="false"><button class="btn" id="atlasClose">Close</button></div></header>' +
+      '<div class="atlas-grid" id="atlasGrid"></div>' +
+      '<footer><span>Click any cover to open its sticker sheet.</span><a class="btn primary" href="' + YM.esc(info.pdf) + '" download="Yoto-Book-Cover-Atlas.pdf">Download all ' + info.total + ' sheets (PDF)</a></footer></section>';
+    document.body.appendChild(overlay);
+    const grid = overlay.querySelector('#atlasGrid');
+    const entries = [];
+    atlasData.pages.forEach((p, pi) => {
+      p.cards.forEach((c, ci) => {
+        const layer = (c.layers || []).find((l) => l.type === 'image');
+        if (!layer) return;
+        entries.push({ n: pi * 9 + ci + 1, title: layer.title || layer.name || 'Cover', author: layer.author || '', src: layer.src, page: pi + 1, ci });
+      });
+    });
+    entries.forEach((e) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'atlas-tile';
+      b.dataset.search = (e.title + ' ' + e.author + ' ' + String(e.n).padStart(3, '0')).toLowerCase();
+      b.innerHTML = '<span class="atlas-thumb"><img loading="lazy" src="' + YM.esc(e.src) + '" alt=""></span><span class="atlas-cap"><b>' + String(e.n).padStart(3, '0') + '</b> ' + YM.esc(e.title) + '</span><small>' + YM.esc(e.author || 'Yoto library') + '</small>';
+      b.addEventListener('click', async () => {
+        overlay.remove();
+        if (await openCoverAtlasPage(e.page)) {
+          S.selectedCard = e.ci;
+          S.selectedLayerId = null;
+          if (YM.UI) {
+            YM.UI.buildCardNav();
+            YM.UI.buildInspector();
+            YM.UI.updateStatus();
+          }
+          ensureCardVisible(e.ci);
+          requestRender();
+        }
+      });
+      grid.appendChild(b);
+    });
+    const close = () => overlay.remove();
+    overlay.querySelector('#atlasClose').addEventListener('click', close);
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#atlasSearch').addEventListener('input', (ev) => {
+      const q = ev.target.value.trim().toLowerCase();
+      grid.querySelectorAll('.atlas-tile').forEach((el) => { el.classList.toggle('hidden', !!q && !el.dataset.search.includes(q)); });
+    });
+    overlay.querySelector('#atlasSearch').focus();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* init                                                               */
   /* ------------------------------------------------------------------ */
 
@@ -2007,6 +2167,8 @@
     S.showNumbers = YM.Prefs.get('numbers', false) === true;
 
     await loadSavedFonts();
+    const atlas = await loadAtlasBundle();
+    let loadedAtlas = false;
     let restored = null;
     try {
       const saved = await YM.Storage.load('autosave');
@@ -2020,8 +2182,24 @@
       } catch (e) {
         S.project = YM.newProject();
       }
+      // First run: replace an empty starter sheet with the bundled Book Cover
+      // Atlas. A saved atlas page (including any edits) is restored as usual.
+      if (atlas && !S.project._atlas && !S.project.cards.some((c) => YM.hasContent(c))) {
+        const raw = YM.clone(atlas.pages[0]);
+        raw._atlas = { page: 1, total: atlas.pages.length, title: atlas.title, count: atlas.count };
+        S.project = normalizeProject(raw);
+        YM.UI.setProjectName(S.project.name);
+        loadedAtlas = true;
+      }
     } else {
       S.project = YM.newProject();
+      if (atlas) {
+        const raw = YM.clone(atlas.pages[0]);
+        raw._atlas = { page: 1, total: atlas.pages.length, title: atlas.title, count: atlas.count };
+        S.project = normalizeProject(raw);
+        YM.UI.setProjectName(S.project.name);
+        loadedAtlas = true;
+      }
     }
 
     S.selectedCard = 0;
@@ -2029,6 +2207,7 @@
     S.redoStack = [];
     S.hi = -1;
     S.initialized = true;
+    updateAtlasBar();
     if (YM.UI) {
       YM.UI.syncToggles();
       YM.UI.buildCardNav();
@@ -2037,7 +2216,11 @@
       YM.UI.updateStatus();
     }
     render();
-    if (restored) YM.toast('Restored your last sheet', 'good', 1600);
+    if (loadedAtlas) {
+      YM.toast(`Book Cover Atlas ready · ${atlas.count} covers on ${atlas.pages.length} sheets`, 'good', 3000);
+      if (S.saveTimer) clearTimeout(S.saveTimer);
+      flushAutosave();
+    } else if (restored) YM.toast('Restored your last sheet', 'good', 1600);
   };
 
   App.commit = commit;
@@ -2091,6 +2274,8 @@
   App.flushAutosave = flushAutosave;
   App.registerFont = registerFont;
   App.addFontFile = addFontFile;
+  App.openCoverAtlasPage = openCoverAtlasPage;
+  App.openAtlasBrowser = openAtlasBrowser;
   App.S = S;
 
   // Called by the shell whenever Sheet Studio becomes the visible view: the

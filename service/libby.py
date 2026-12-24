@@ -35,6 +35,7 @@ from pathlib import Path
 import requests
 
 from . import config
+from .search_utils import author_matches, normalize_search_field
 from .util import parse_duration, safe_filename
 
 log = logging.getLogger("libby")
@@ -1070,7 +1071,7 @@ def _word_norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 
 
-def _row_relevance(row: dict, query: str) -> int:
+def _row_relevance(row: dict, query: str, field: str = "auto") -> int:
     needles: list[str] = []
     for variant in _search_variants(query):
         norm = _word_norm(variant)
@@ -1095,6 +1096,8 @@ def _row_relevance(row: dict, query: str) -> int:
 
     title = score(_word_norm(row.get("title")))
     author = score(_word_norm(row.get("author")))
+    if field == "author":
+        return author
     return max(title, int(author * 0.7))
 
 
@@ -1121,8 +1124,10 @@ def _search_catalog_page(slug: str, variant: str, per_page: int):
 
 
 def search(query: str, limit: int = 12, errors: list | None = None,
-           slugs: list[str] | str | None = None) -> list[dict]:
+           slugs: list[str] | str | None = None,
+           field: str = "auto") -> list[dict]:
     """Search your Libby catalog(s) and mark titles already borrowed."""
+    field = normalize_search_field(field)
     text = str(query or "").strip()
     if not text:
         return []
@@ -1147,7 +1152,7 @@ def search(query: str, limit: int = 12, errors: list | None = None,
 
     loan_map = _loan_map(errors)
     hold_map = _hold_map(errors)
-    variants = _search_variants(text)
+    variants = [text] if field == "author" else _search_variants(text)
     primary = library_key()
     per_page = max(12, min(50, limit * 2))
     jobs = [(slug, variant) for slug in wanted for variant in variants]
@@ -1178,6 +1183,9 @@ def search(query: str, limit: int = 12, errors: list | None = None,
                                 hold_map.get(title_id))
                 if not row:
                     continue
+                if field == "author" and not author_matches(
+                        row.get("author"), text):
+                    continue
                 seen_items.add(title_id)
                 rows.append(row)
     if not rows and first_error is not None:
@@ -1185,7 +1193,7 @@ def search(query: str, limit: int = 12, errors: list | None = None,
 
     rows.sort(key=lambda r: (
         not r.get("borrowed"), not r.get("holdReady"),
-        -_row_relevance(r, text),
+        -_row_relevance(r, text, field),
         not r["availability"]["available"], not r.get("held"),
         r.get("mediaType") != "audiobook",
         r.get("librarySlug") != primary,

@@ -173,8 +173,21 @@ def load_all() -> None:
                 continue
             # A job that was mid-flight when the app closed is resumable, not broken.
             previous_status = job.get("status")
-            interrupted = previous_status in (
+            # "downloaded" is a hand-off state between the download/local-copy
+            # step and preparation. Workers wait for an encode slot before
+            # preparing, so a restart could leave several jobs looking
+            # finished here with no audio, tracks or card plan. Treat that
+            # unfinished hand-off as interrupted too, so Resume is offered.
+            unfinished_download = (
+                previous_status == "downloaded"
+                and bool(job.get("chapters"))
+                and bool(job.get("downloaded"))
+                and not job.get("tracks")
+                and not job.get("cards")
+            )
+            interrupted = (previous_status in (
                 "queued", "fetching", "downloading", "preparing", "publishing")
+                or unfinished_download)
             if interrupted:
                 # Remember where it was so Resume can restart the same phase
                 # (especially an upload that was mid-way through a card).
@@ -1741,9 +1754,15 @@ def _prepare_worker(job_id: str) -> None:
     target_lufs = float(options.get("loudnormTarget") or -16.0)
 
     try:
+        # Mark the job as active before waiting for an encode slot. Otherwise
+        # a restart while queued behind other encodes leaves it looking like a
+        # completed "downloaded" job with no tracks, and no Resume button.
+        job["status"] = "preparing"
+        job["stage"] = "Waiting to prepare audio"
+        job["error"] = None
+        _save(job)
         with _encode_gate:
             job["status"] = "preparing"
-            job["error"] = None
             _save(job)
 
             raw_dir = _job_dir(job_id) / "raw"
@@ -2411,8 +2430,14 @@ def _local_prepare_worker(job_id: str) -> None:
     job = get(job_id)
     event = _cancel.get(job_id) or threading.Event()
     try:
+        # This worker can wait behind a long encode before copying anything.
+        # Persist the active state first so a restart pauses it visibly
+        # instead of stranding it as "downloaded" with empty tracks/cards.
+        job["status"] = "preparing"
+        job["stage"] = "Waiting to prepare local files"
+        job["error"] = None
+        _save(job)
         with _encode_gate:
-            job["status"] = "preparing"
             job["stage"] = "Reading local files"
             _save(job)
             raw_dir = _job_dir(job_id) / "raw"

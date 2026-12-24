@@ -65,8 +65,8 @@
       // exists in the Yoto account, without republishing its audio.
       cloud: !!opts.cloudCardId,
       cloudCardId: opts.cloudCardId || '',
-      // 'edit' draws on this card's icons; 'review' browses every staged
-      // icon in the icon library next to its page or chapter summary.
+      // 'edit' draws on this card's icons; 'review' opens the focused Icon Lab
+      // design studio (raw starter → sharpness → final review).
       mode: 'edit',
       cardIndex: cards[0].index,
       cells: new Map(),
@@ -90,7 +90,7 @@
         <div class="px-studio">
           <div class="px-modebar" role="tablist" aria-label="Pixel icon studio mode">
             <button class="px-mode on" data-pxmode="edit" role="tab" aria-selected="true">Edit this card</button>
-            <button class="px-mode" data-pxmode="review" role="tab" aria-selected="false">Review all icons &amp; sources</button>
+            <button class="px-mode" data-pxmode="review" role="tab" aria-selected="false">Icon Lab · design studio</button>
           </div>
           <div class="px-editpane" id="pxEditPane">
             ${cards.length > 1 ? `<div class="px-tabs" role="tablist">
@@ -184,8 +184,8 @@
     const note = $('#pxFootNote', s.root);
     if (reviewing) {
       if (s._editFoot == null) s._editFoot = note ? note.textContent : '';
-      setHeader('Pixel icon review', 'Every 16×16 icon next to its source page or chapter summary');
-      if (note) note.textContent = 'Codes are unique: book letter + icon number (a1, a2, then b1, b2). Click any code to copy it.';
+      setHeader('Icon Lab', 'Pick a source → pick an icon → final card');
+      if (note) note.textContent = 'Pick a book · then ↑ ↓ or scroll between chapters · your place is saved';
       if (push) push.classList.add('hidden');
       if (done) done.textContent = 'Close';
       if (YM.IconReview) YM.IconReview.mount(reviewPane, { preferJob: s.cloud ? '' : s.job.id });

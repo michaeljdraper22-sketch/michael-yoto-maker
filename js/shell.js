@@ -17,12 +17,13 @@
   const $ = YM.$;
   const esc = YM.esc;
 
-  const ACTIVE = ['queued', 'fetching', 'downloading', 'preparing', 'publishing'];
+  const ACTIVE = ['queued', 'fetching', 'downloading', 'downloaded', 'preparing', 'publishing'];
 
   const STATUS = {
     queued: { label: 'Queued', kind: 'warn' },
     fetching: { label: 'Fetching torrent', kind: 'warn' },
     downloading: { label: 'Downloading', kind: 'warn' },
+    downloaded: { label: 'Preparing audio', kind: 'warn' },
     preparing: { label: 'Preparing audio', kind: 'warn' },
     publishing: { label: 'Publishing', kind: 'warn' },
     ready: { label: 'Ready to publish', kind: 'blue' },
@@ -655,7 +656,7 @@
   const TITLES = {
     home: 'Home', yoto: 'Yoto Library', cards: 'My Cards',
     discover: 'Discover', borrowed: 'Borrowed', downloads: 'Downloads',
-    studio: 'Sheet Studio',
+    studio: 'Sheet Studio', coverlab: 'Cover Art Lab',
   };
 
   function viewEl(name) {
@@ -698,6 +699,7 @@
     else if (view === 'downloads' && YM.Downloads) YM.Downloads.show();
     else if (view === 'borrowed' && YM.Library) YM.Library.showBorrowed();
     else if (view === 'discover' && YM.Library) YM.Library.open();
+    else if (view === 'coverlab' && YM.CoverLab) YM.CoverLab.show(parsed.param);
     else if (view === 'studio') {
       if (YM.App && YM.App.activateStudio) YM.App.activateStudio();
       setTimeout(() => window.dispatchEvent(new Event('resize')), 40);

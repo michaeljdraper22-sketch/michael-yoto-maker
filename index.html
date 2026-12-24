@@ -8,6 +8,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/iconlab.css">
+<link rel="stylesheet" href="css/coverlab.css">
 </head>
 <body data-view="home">
 <div id="app">
@@ -64,6 +66,10 @@
         <span>Sheet Studio</span>
         <span class="rail-count" id="railStudioState"></span>
       </button>
+      <button class="rail-item rail-coverlab" data-nav="coverlab" title="Find better artwork and make portrait print masters">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 11.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.4" cy="15.6" r="1.4" fill="currentColor"/><path d="m10.4 16.5 2.1-2.2 3.6 3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Cover Art Lab</span>
+      </button>
     </nav>
 
     <div class="rail-foot">
@@ -87,6 +93,7 @@
     </section>
     <section id="viewDownloads" class="view" data-view="downloads"></section>
     <section id="viewBorrowed" class="view" data-view="borrowed"></section>
+    <section id="viewCoverlab" class="view coverlab-view" data-view="coverlab"></section>
 
     <section id="viewStudio" class="view studio-view" data-view="studio">
       <header id="topbar">
@@ -102,6 +109,7 @@
           <button class="btn" id="btnNew" title="New sheet">New</button>
           <button class="btn" id="btnOpen" title="Open a .mym project">Open</button>
           <button class="btn" id="btnSave" title="Save project file (Ctrl+S)">Save</button>
+          <button class="btn hidden" id="btnOpenAtlas" title="Browse the Yoto Book Cover Atlas">Cover Atlas</button>
           <button class="btn primary" id="btnExport" title="Export print-ready file">Export…</button>
           <div class="divider"></div>
           <button class="iconbtn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">
@@ -126,6 +134,21 @@
           <button class="iconbtn" id="btnHelp" title="Help & shortcuts">?</button>
         </div>
       </header>
+
+      <div id="atlasBar" class="atlas-bar hidden" aria-label="Yoto Book Cover Atlas">
+        <span class="atlas-kicker">YOTO BOOK COVER ATLAS</span>
+        <span class="atlas-sub" id="atlasCount">341 covers · CR80 stickers</span>
+        <span class="atlas-nav">
+          <button class="atlas-btn" id="atlasPrev" title="Previous sheet" aria-label="Previous sheet">◀</button>
+          <select id="atlasPageSelect" aria-label="Choose a sticker sheet"></select>
+          <button class="atlas-btn" id="atlasNext" title="Next sheet" aria-label="Next sheet">▶</button>
+          <span class="atlas-page" id="atlasLabel">01 / 38</span>
+        </span>
+        <span class="atlas-actions">
+          <button class="atlas-link" id="atlasBrowse">Browse all covers</button>
+          <a class="atlas-link" id="atlasPdf" href="/cover-atlas/Yoto-Book-Cover-Atlas.pdf.json" download="Yoto-Book-Cover-Atlas.pdf">Download full PDF</a>
+        </span>
+      </div>
 
       <main>
         <nav id="toolbar" aria-label="Tools">
@@ -210,6 +233,8 @@
 <script src="js/diagnostics.js"></script>
 <script src="js/library.js"></script>
 <script src="js/iconreview.js"></script>
+<script src="js/iconlab.js"></script>
+<script src="js/coverlab.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/yotolib.js"></script>
 <script src="js/cards.js"></script>

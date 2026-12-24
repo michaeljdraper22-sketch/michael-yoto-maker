@@ -17,3 +17,14 @@ library-profile/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# ---- Local research, generated releases and private working material ----
+/audit-output/
+/runtime/
+/deliverables/
+/cover-atlas/
+/cover-work/
+/tools/
+/HANDOFF - *.md
+/ICON LAB - *.md
+/ICON LAB - *.png

@@ -73,9 +73,30 @@
     if (S && S.root && S.root.parentNode === host) return;
     unmount();
 
-    const startMode = (opts.mode === 'library' || opts.mode === 'changes')
-      ? opts.mode
-      : (opts.preferJob ? 'library' : 'auto');
+    // Pixel icons / “Review art vs. sources” is now the focused Icon Lab
+    // workspace, not the old multi-purpose library browser.  The archived
+    // library and potential-changes screens remain in this file only as an
+    // explicit compatibility API (opts.mode = 'library' | 'changes'); no
+    // normal button opens them, so old Scrooge / Unfortunate Events batches
+    // can never leak into (or be mistaken for) the active design studio.
+    const canLab = !!(YM.IconLab && typeof YM.IconLab.mount === 'function');
+    const legacyExplicit = opts.mode === 'library' || opts.mode === 'changes';
+    if (canLab && !legacyExplicit) {
+      const labHost = document.createElement('div');
+      labHost.className = 'icr-lab-only';
+      labHost.id = 'icrLabOnlyHost';
+      host.appendChild(labHost);
+      S = { host, root: labHost, mainEl: null, preferJob: opts.preferJob || '', mode: 'lab',
+            searchTimer: null, noteTimers: null, light: null, rlight: null, prompt: null };
+      document.addEventListener('keydown', onDocKey, true);
+      YM.IconLab.mount(labHost, { preferProject: opts.preferProject || opts.preferJob || '', standalone: true });
+      return;
+    }
+
+    const explicitModes = ['library', 'changes', 'lab'];
+    const startMode = explicitModes.includes(opts.mode)
+      ? (opts.mode === 'lab' && !canLab ? 'library' : opts.mode)
+      : (canLab ? 'lab' : (opts.preferJob ? 'library' : 'auto'));
     S = {
       host,
       root: null,
@@ -115,6 +136,7 @@
         <div class="icr-modes" role="tablist" aria-label="Icon review mode">
           <button type="button" class="icr-mode" id="icrModeLibrary" data-icr="mode-library" role="tab" aria-selected="false">Icon library</button>
           <button type="button" class="icr-mode" id="icrModeChanges" data-icr="mode-changes" role="tab" aria-selected="false">Potential changes <span class="icr-modecount" id="icrChangeCount"></span></button>
+          <button type="button" class="icr-mode icr-modelab" id="icrModeLab" data-icr="mode-lab" role="tab" aria-selected="false">Icon Lab <span class="icr-modelabtag">Design studio</span></button>
         </div>
         <div class="icr-searchbox">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
@@ -146,6 +168,7 @@
         </aside>
         <section class="icr-main" id="icrMain" aria-live="polite"></section>
       </div>
+      <div class="icr-lab-host hidden" id="icrLabHost"></div>
       <div class="icr-lightbox hidden" id="icrLightbox" role="dialog" aria-modal="true" aria-label="Icon comparison"></div>
       <div class="icr-promptdlg hidden" id="icrPromptDlg" role="dialog" aria-modal="true" aria-label="Rework prompt"></div>`;
     host.appendChild(root);
@@ -168,6 +191,9 @@
     document.removeEventListener('keydown', onDocKey, true);
     const owner = S;
     if (owner) {
+      if (YM.IconLab && typeof YM.IconLab.unmount === 'function') {
+        try { YM.IconLab.unmount(); } catch (e) { /* keep old review cleanup running */ }
+      }
       if (owner.searchTimer) clearTimeout(owner.searchTimer);
       if (owner.noteTimers) {
         owner.noteTimers.forEach((timer, code) => {
@@ -186,9 +212,10 @@
   }
 
   /**
-   * Open the review library as its own modal. Used by the one-click buttons
-   * on My Cards, Yoto Library and Home; the same view also lives in the
-   * icon studio's "Review all icons & sources" tab.
+   * Open Icon Lab as its own focused modal. Used by every Pixel icons /
+   * Review art vs. sources entry point (Home, My Cards, Yoto Library and the
+   * icon studio).  It mounts only the project workflow — never the legacy
+   * staged-icon browser or old potential-change batches.
    */
   function openStandalone(opts) {
     opts = opts || {};
@@ -198,12 +225,12 @@
       standaloneModal = null;
     }
     const m = YM.UI.modal({
-      title: 'Pixel icon review',
-      subtitle: 'Every staged icon, its source and context, and the latest potential changes',
+      title: 'Icon Lab',
+      subtitle: 'Pick a source → pick an icon → final card',
       wide: true,
       dismissable: true,
       body: `<div class="px-studio px-review-standalone"><div class="px-reviewpane" id="pxReviewPane"></div></div>`,
-      footer: `<span class="px-foot-note">Codes are unique: book letter + icon number (a1, a2, then b1, b2). Click any code to copy it.</span>
+      footer: `<span class="px-foot-note">Pick a book · then ↑ ↓ or scroll between chapters · your place is saved</span>
         <button class="btn" data-close>Close</button>`,
       onClose: () => {
         if (standaloneModal === m) standaloneModal = null;
@@ -214,7 +241,7 @@
     m.root.classList.add('px-modal', 'px-reviewing');
     standaloneModal = m;
     const host = m.root.querySelector('#pxReviewPane');
-    if (host) mount(host, { preferJob: opts.preferJob || '' });
+    if (host) mount(host, { preferProject: opts.preferProject || opts.preferJob || '', preferJob: opts.preferJob || '' });
     return m;
   }
 
@@ -410,9 +437,10 @@
 
   function syncModeChrome() {
     if (!S || !S.root) return;
-    const mode = S.mode === 'library' ? 'library' : 'changes';
+    const mode = S.mode === 'library' ? 'library' : (S.mode === 'lab' ? 'lab' : 'changes');
     const lib = $('#icrModeLibrary', S.root);
     const chg = $('#icrModeChanges', S.root);
+    const lab = $('#icrModeLab', S.root);
     if (lib) {
       lib.classList.toggle('on', mode === 'library');
       lib.setAttribute('aria-selected', mode === 'library' ? 'true' : 'false');
@@ -420,6 +448,25 @@
     if (chg) {
       chg.classList.toggle('on', mode === 'changes');
       chg.setAttribute('aria-selected', mode === 'changes' ? 'true' : 'false');
+    }
+    if (lab) {
+      lab.classList.toggle('on', mode === 'lab');
+      lab.setAttribute('aria-selected', mode === 'lab' ? 'true' : 'false');
+    }
+    const reviewingLab = mode === 'lab';
+    const body = $('.icr-body', S.root);
+    const labHost = $('#icrLabHost', S.root);
+    if (body) body.classList.toggle('hidden', reviewingLab);
+    if (labHost) labHost.classList.toggle('hidden', !reviewingLab);
+    ['.icr-searchbox', '.icr-zoomctl', '#icrJumpMsg'].forEach((selector) => {
+      const el = $(selector, S.root);
+      if (el) el.classList.toggle('hidden', reviewingLab);
+    });
+    if (reviewingLab) {
+      if (labHost && YM.IconLab && typeof YM.IconLab.mount === 'function') {
+        YM.IconLab.mount(labHost, { preferProject: S.preferJob || '' });
+      }
+      return;
     }
     const side = $('#icrSideTitle', S.root);
     if (side) side.textContent = mode === 'library' ? 'Books' : 'Review sections';
@@ -438,7 +485,7 @@
 
   function setMode(mode) {
     if (!S) return;
-    const next = mode === 'library' ? 'library' : 'changes';
+    const next = mode === 'library' ? 'library' : (mode === 'lab' ? 'lab' : 'changes');
     S.mode = next;
     if (S.searchTimer) { clearTimeout(S.searchTimer); S.searchTimer = null; }
     S.query = '';
@@ -449,6 +496,10 @@
     closeLightbox();
     setJumpMsg('', '');
     syncModeChrome();
+    if (next === 'lab') return;
+    if (YM.IconLab && typeof YM.IconLab.unmount === 'function') {
+      try { YM.IconLab.unmount(); } catch (e) { /* ignore */ }
+    }
     if (next === 'library') {
       setBookCount();
       renderBookList(true);
@@ -2197,6 +2248,8 @@
       setMode('library');
     } else if (act === 'mode-changes') {
       setMode('changes');
+    } else if (act === 'mode-lab') {
+      setMode('lab');
     } else if (act === 'change-section') {
       S.section = el.dataset.section || 'all';
       if (S.query) {

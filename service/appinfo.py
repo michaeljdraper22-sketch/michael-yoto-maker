@@ -8,7 +8,7 @@ from pathlib import Path
 
 APP_NAME = "Michael Yoto Maker"
 SHORT_NAME = "MYM"
-APP_VERSION = "0.2.0"
+APP_VERSION = "1.2.0"
 GITHUB_REPO = "michaeljdraper22-sketch/michael-yoto-maker"
 GITHUB_ISSUES_URL = f"https://github.com/{GITHUB_REPO}/issues/new/choose"
 # Set this to the deployed Cloudflare Worker base URL (no trailing slash)

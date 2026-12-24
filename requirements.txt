@@ -1,5 +1,6 @@
 requests>=2.31
 mutagen>=1.47
 Pillow>=10.0
+numpy>=2.0
 websocket-client>=1.7
 yt-dlp>=2024.1.1
