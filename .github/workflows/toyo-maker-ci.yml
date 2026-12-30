@@ -9,8 +9,10 @@ on:
       - "web/maker/**"
       - "web/maker-evidence/**"
       - "web/sheet-studio/**"
+      - "compute/**"
       - "tests/toyo*"
       - "tests/test_toyo*"
+      - "tests/test_pixel_batch.py"
       - "tests/test_sheet_studio_validation.mjs"
       - "tests/test_studio_export.mjs"
       - "tests/package_toyo_maker.py"
@@ -21,8 +23,10 @@ on:
       - "web/maker/**"
       - "web/maker-evidence/**"
       - "web/sheet-studio/**"
+      - "compute/**"
       - "tests/toyo*"
       - "tests/test_toyo*"
+      - "tests/test_pixel_batch.py"
       - "tests/test_sheet_studio_validation.mjs"
       - "tests/test_studio_export.mjs"
       - "tests/package_toyo_maker.py"
@@ -85,6 +89,7 @@ jobs:
           python tests/test_toyo_maker.py
           python tests/test_audio.py
           python tests/test_yoto_chapter_order.py
+          python tests/test_pixel_batch.py
       - name: Confirm synthetic sample matches its committed report
         run: |
           python - <<'PY'
