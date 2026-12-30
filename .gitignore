@@ -7,6 +7,7 @@ env/
 .yoto-maker/
 jobs/
 *.mym
+!/web/sheet-studio/sample/two-sheet-sample.mym
 *.log
 
 # ---- Local config / secrets (never commit) ----

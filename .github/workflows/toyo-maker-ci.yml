@@ -8,8 +8,11 @@ on:
     paths:
       - "web/maker/**"
       - "web/maker-evidence/**"
+      - "web/sheet-studio/**"
       - "tests/toyo*"
       - "tests/test_toyo*"
+      - "tests/test_sheet_studio_validation.mjs"
+      - "tests/test_studio_export.mjs"
       - "tests/package_toyo_maker.py"
       - ".github/workflows/toyo-maker-ci.yml"
   push:
@@ -17,8 +20,11 @@ on:
     paths:
       - "web/maker/**"
       - "web/maker-evidence/**"
+      - "web/sheet-studio/**"
       - "tests/toyo*"
       - "tests/test_toyo*"
+      - "tests/test_sheet_studio_validation.mjs"
+      - "tests/test_studio_export.mjs"
       - "tests/package_toyo_maker.py"
       - ".github/workflows/toyo-maker-ci.yml"
   workflow_dispatch:
