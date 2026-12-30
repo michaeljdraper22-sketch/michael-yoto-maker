@@ -1,0 +1,5 @@
+/* Page-level styles for the standalone demo only. The editor itself is scoped
+ * under .mym-studio in studio.css and does not style the host page. */
+html,body{margin:0;height:100%;background:#0e1014;overflow:hidden}
+body{font-family:"Segoe UI",Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+#mymStudio{height:100dvh}

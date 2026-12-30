@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "name": "Local sample artwork & icons",
+  "artwork": [
+    {
+      "id": "sample-moon-garden",
+      "label": "Moon Garden",
+      "src": "assets/art-moon-garden.jpg",
+      "preview": "assets/art-moon-garden.jpg",
+      "width": 720,
+      "height": 1141
+    },
+    {
+      "id": "sample-paper-boat",
+      "label": "The Paper Boat",
+      "src": "assets/art-paper-boat.jpg",
+      "preview": "assets/art-paper-boat.jpg",
+      "width": 720,
+      "height": 1141
+    },
+    {
+      "id": "sample-lantern-lane",
+      "label": "Lantern Lane",
+      "src": "assets/art-lantern-lane.jpg",
+      "preview": "assets/art-lantern-lane.jpg",
+      "width": 720,
+      "height": 1141
+    },
+    {
+      "id": "sample-cloud-library",
+      "label": "Cloud Library",
+      "src": "assets/art-cloud-library.jpg",
+      "preview": "assets/art-cloud-library.jpg",
+      "width": 720,
+      "height": 1141
+    },
+    {
+      "id": "sample-little-comet",
+      "label": "Little Comet",
+      "src": "assets/art-little-comet.jpg",
+      "preview": "assets/art-little-comet.jpg",
+      "width": 720,
+      "height": 1141
+    },
+    {
+      "id": "sample-tea-with-a-bear",
+      "label": "Tea with a Bear",
+      "src": "assets/art-tea-with-a-bear.jpg",
+      "preview": "assets/art-tea-with-a-bear.jpg",
+      "width": 720,
+      "height": 1141
+    }
+  ],
+  "icons": [
+    {
+      "id": "sample-icon-star",
+      "label": "Sample star",
+      "src": "assets/icon-star.png",
+      "preview": "assets/icon-star.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "id": "sample-icon-moon",
+      "label": "Sample moon",
+      "src": "assets/icon-moon.png",
+      "preview": "assets/icon-moon.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "id": "sample-icon-boat",
+      "label": "Sample boat",
+      "src": "assets/icon-boat.png",
+      "preview": "assets/icon-boat.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "id": "sample-icon-leaf",
+      "label": "Sample leaf",
+      "src": "assets/icon-leaf.png",
+      "preview": "assets/icon-leaf.png",
+      "width": 96,
+      "height": 96
+    }
+  ]
+}

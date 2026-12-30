@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-29T00:00:00Z",
+  "generator": "tests/sheet_studio_sample_generator.py",
+  "originalArtwork": "All illustrations and icons were drawn programmatically from primitives for this sample. No third-party artwork or fonts are included.",
+  "artwork": [
+    {
+      "file": "art-moon-garden.jpg",
+      "bytes": 65688,
+      "sha256": "51e16d8a245c4f83fb59b1f23e1123e3c57ddbc938bde1530e613abbeb97836a",
+      "dimensions": [
+        720,
+        1141
+      ]
+    },
+    {
+      "file": "art-paper-boat.jpg",
+      "bytes": 87283,
+      "sha256": "b173ed1660a3a948305d59bf136b3775b53c05b9f338614cb28a5a82743c71d7",
+      "dimensions": [
+        720,
+        1141
+      ]
+    },
+    {
+      "file": "art-lantern-lane.jpg",
+      "bytes": 69764,
+      "sha256": "727081177ff2a6aa161f437bbe6da768f942e835f6c5862b490f31493010ab4f",
+      "dimensions": [
+        720,
+        1141
+      ]
+    },
+    {
+      "file": "art-cloud-library.jpg",
+      "bytes": 54394,
+      "sha256": "9bcf5fef3de9c9b334e43dfc0cb9f95ee666b48ddf6d7b1b66d0a213de637201",
+      "dimensions": [
+        720,
+        1141
+      ]
+    },
+    {
+      "file": "art-little-comet.jpg",
+      "bytes": 41405,
+      "sha256": "387b87006f61afa5e99c5214dca2a2bc4dc46239820dcb182a8749a942f905fa",
+      "dimensions": [
+        720,
+        1141
+      ]
+    },
+    {
+      "file": "art-tea-with-a-bear.jpg",
+      "bytes": 49713,
+      "sha256": "6ce1febeb8404a0f38a06d325dc298589880305faa4fce6087ae6655e3274628",
+      "dimensions": [
+        720,
+        1141
+      ]
+    }
+  ],
+  "icons": [
+    {
+      "file": "icon-star.png",
+      "bytes": 687,
+      "sha256": "abefe5a4ccdd0727c75307a0642005d67d6e8b6b275bba61e94b0ea3867dcf1f",
+      "dimensions": [
+        96,
+        96
+      ]
+    },
+    {
+      "file": "icon-moon.png",
+      "bytes": 780,
+      "sha256": "ce60e1e254a065109e92b4952ce49c0ae56437c32b6da9ae94144552148a7c76",
+      "dimensions": [
+        96,
+        96
+      ]
+    },
+    {
+      "file": "icon-boat.png",
+      "bytes": 642,
+      "sha256": "3bbc3b62d0620dd79de5937f558ebcd789af1b7f3d6ed15feae10822c47a7180",
+      "dimensions": [
+        96,
+        96
+      ]
+    },
+    {
+      "file": "icon-leaf.png",
+      "bytes": 868,
+      "sha256": "54b0350dbaa29143180edb07500eb6bb9e277c0d0da3615acec141c6d9c7f3ba",
+      "dimensions": [
+        96,
+        96
+      ]
+    }
+  ],
+  "sampleProject": {
+    "file": "two-sheet-sample.mym",
+    "bytes": 518744,
+    "sha256": "addf14e40194607800ba8277d50fbbb03278cec26160ed06ab26125d82a9eb6b",
+    "sheets": 2,
+    "designedCards": [
+      6,
+      6
+    ]
+  }
+}

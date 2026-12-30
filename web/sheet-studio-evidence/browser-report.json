@@ -1,0 +1,510 @@
+{
+  "startedAt": "2026-12-30T04:33:32Z",
+  "baseUrl": "http://127.0.0.1:13228/tools/maker/",
+  "checks": {
+    "initialNestedPathSample": {
+      "name": "Lantern Tales · Sample",
+      "sheets": 2,
+      "designs": [
+        6,
+        6
+      ],
+      "page": "letter",
+      "assets": "local-sample",
+      "viewport": {
+        "w": 1440,
+        "h": 1000,
+        "sw": 1440
+      }
+    },
+    "exportPng": {
+      "file": "sheet1-letter-300dpi.png",
+      "bytes": 2280179,
+      "dimensions": [
+        2550,
+        3300
+      ],
+      "mode": "RGBA"
+    },
+    "exportPdfLetter": {
+      "bytes": 2059957,
+      "sha256": "60266ee33360220a1d086a4c8a08843df33da526735c33ef8fcb065383000917",
+      "pageCount": 1,
+      "pages": [
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          "mediaBoxMm": [
+            215.9,
+            279.4
+          ],
+          "images": 1
+        }
+      ]
+    },
+    "exportPdfA4": {
+      "bytes": 332248,
+      "sha256": "95406df86e1482606e0ef0bc11fbde84ab532f0b9e9e1a15dd285113b9ba69e6",
+      "pageCount": 1,
+      "pages": [
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            595.276,
+            841.89
+          ],
+          "mediaBoxMm": [
+            210.0001,
+            297.0001
+          ],
+          "images": 1
+        }
+      ]
+    },
+    "exportPdfCombined": {
+      "bytes": 2391888,
+      "sha256": "b9ae542dc9a3506bc84b2372ab7a5a99dfcca07a8ef418090097944fb7d47d39",
+      "pageCount": 2,
+      "pages": [
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          "mediaBoxMm": [
+            215.9,
+            279.4
+          ],
+          "images": 1
+        },
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            595.276,
+            841.89
+          ],
+          "mediaBoxMm": [
+            210.0001,
+            297.0001
+          ],
+          "images": 1
+        }
+      ]
+    },
+    "exportJpg": {
+      "file": "sheet1-letter-150dpi.jpg",
+      "bytes": 259912,
+      "format": "JPEG",
+      "dimensions": [
+        1275,
+        1650
+      ]
+    },
+    "openedExistingTwoSheetMym": true,
+    "editTextAndAutosave": {
+      "documentName": "Review Edit · Sheet Studio",
+      "addedText": "Edited in review",
+      "autosaved": true
+    },
+    "addedThirdSheet": {
+      "count": 3,
+      "active": 2,
+      "designs": 0,
+      "page": "letter",
+      "cards": 9,
+      "samePage": true,
+      "sameCard": true,
+      "addedText": "Third sheet note in review",
+      "autosaved": true
+    },
+    "backupMym": {
+      "file": "edited-two-sheet-sample.mym",
+      "bytes": 525557,
+      "sheets": 3,
+      "containsEdit": true,
+      "containsThirdSheet": true
+    },
+    "reloadRestoresEdit": {
+      "name": "Review Edit · Sheet Studio",
+      "sheets": 3,
+      "hasEdit": true
+    },
+    "reopenSavedMym": true,
+    "exportEditedPng": {
+      "file": "edited-sheet1-letter-300dpi.png",
+      "bytes": 2328503,
+      "dimensions": [
+        2550,
+        3300
+      ]
+    },
+    "localAssetPickerAndInsert": {
+      "tiles": 10,
+      "artworkCard": 7,
+      "iconCard": 6,
+      "artworkFillsCard": true,
+      "iconIsSmallCentredBadge": true
+    },
+    "hostAssetSeam": {
+      "source": "host",
+      "artwork": 1,
+      "icons": 1,
+      "inserted": true,
+      "invalidDisguisedRasterRejected": true
+    },
+    "clearAutosaveAndFreshReload": {
+      "name": "Lantern Tales · Sample",
+      "sheets": 2,
+      "hasEdit": false,
+      "designs": [
+        6,
+        6
+      ]
+    },
+    "network": {
+      "requestCount": 60,
+      "hosts": [
+        "127.0.0.1:13228"
+      ],
+      "paths": [
+        "/tools/maker/",
+        "/tools/maker/css/standalone.css",
+        "/tools/maker/css/studio.css",
+        "/tools/maker/favicon.svg",
+        "/tools/maker/js/app.js",
+        "/tools/maker/js/integration.js",
+        "/tools/maker/js/model.js",
+        "/tools/maker/js/pdf.js",
+        "/tools/maker/js/render.js",
+        "/tools/maker/js/sheets.js",
+        "/tools/maker/js/storage.js",
+        "/tools/maker/js/ui.js",
+        "/tools/maker/js/util.js",
+        "/tools/maker/js/validation.js",
+        "/tools/maker/sample/assets/art-cloud-library.jpg",
+        "/tools/maker/sample/assets/art-lantern-lane.jpg",
+        "/tools/maker/sample/assets/art-little-comet.jpg",
+        "/tools/maker/sample/assets/art-moon-garden.jpg",
+        "/tools/maker/sample/assets/art-paper-boat.jpg",
+        "/tools/maker/sample/assets/art-tea-with-a-bear.jpg",
+        "/tools/maker/sample/assets/icon-boat.png",
+        "/tools/maker/sample/assets/icon-leaf.png",
+        "/tools/maker/sample/assets/icon-moon.png",
+        "/tools/maker/sample/assets/icon-star.png",
+        "/tools/maker/sample/toyo-assets.json",
+        "/tools/maker/sample/two-sheet-sample.mym"
+      ],
+      "unexpectedExternalRequests": []
+    },
+    "desktopConsoleAndPageErrors": {
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    "missingArtworkExportWarning": {
+      "promptShown": true,
+      "message": "This export has 1 missing image. Those areas will print blank. Continue?",
+      "dismissCancelledExport": true
+    },
+    "untrustedRemoteContentRefused": {
+      "fetched": 1,
+      "leftMissing": true,
+      "embedded": false
+    },
+    "staleRemotePromptCancelled": {
+      "newDocumentKept": true,
+      "extraRequests": 0
+    },
+    "remoteImageConsent": {
+      "requestsBeforeConsent": 0,
+      "requestsAfterLoad": 1,
+      "declineLeftMissing": true,
+      "loadEmbeddedAsRaster": true,
+      "exportAfterConsent": true
+    },
+    "invalidProjectRefused": {
+      "messageShown": "Remote images were not loaded · 1 reference left as missing artwork\nProject loaded · 1 missing image\nLoaded 1 remote image with your permission\nSaved Sheet 1 as PNG\nThat project version is not supported by this Sheet Studio build.",
+      "currentDocumentPreserved": true
+    },
+    "unreadableArtworkHandled": {
+      "placeholderShown": true,
+      "reason": "Image data could not be loaded.",
+      "exportWarning": "This export has 1 missing image. Those areas will print blank. Continue?"
+    },
+    "oversizedProjectRefused": {
+      "message": "That project file is larger than 25 MiB.",
+      "currentDocumentPreserved": true
+    },
+    "mobileTouch": {
+      "viewport": [
+        390,
+        844
+      ],
+      "noPageOverflow": true,
+      "touchDraggedLayer": {
+        "id": "badge_icon_0",
+        "from": [
+          16.99,
+          18
+        ],
+        "to": [
+          31.227288135593223,
+          27.78813559322034
+        ]
+      },
+      "inspectorDrawerOpened": true,
+      "inspectorFlipChanged": true,
+      "artworkPickerUsable": true,
+      "artworkPickerInserted": true,
+      "touchExportPng": {
+        "file": "mobile-sheet2-a4-150dpi.png",
+        "dimensions": [
+          1240,
+          1754
+        ]
+      }
+    },
+    "mobileErrors": []
+  },
+  "errors": [],
+  "printMeasurements": {
+    "generatedAt": "2026-12-30T04:34:34Z",
+    "targets": {
+      "cardMm": [
+        53.98,
+        85.6
+      ],
+      "cornerRadiusMm": 3.18,
+      "letterMm": [
+        215.9,
+        279.4
+      ],
+      "a4Mm": [
+        210.0,
+        297.0
+      ],
+      "dpi": 300
+    },
+    "pdfMeasurements": {
+      "letter": {
+        "bytes": 2059957,
+        "sha256": "60266ee33360220a1d086a4c8a08843df33da526735c33ef8fcb065383000917",
+        "pageCount": 1,
+        "pages": [
+          {
+            "mediaBoxPt": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "mediaBoxMm": [
+              215.9,
+              279.4
+            ],
+            "images": 1
+          }
+        ],
+        "layout": {
+          "originX": 23.980000000000004,
+          "originY": 8.300000000000011
+        }
+      },
+      "a4": {
+        "bytes": 332248,
+        "sha256": "95406df86e1482606e0ef0bc11fbde84ab532f0b9e9e1a15dd285113b9ba69e6",
+        "pageCount": 1,
+        "pages": [
+          {
+            "mediaBoxPt": [
+              0.0,
+              0.0,
+              595.276,
+              841.89
+            ],
+            "mediaBoxMm": [
+              210.0001,
+              297.0001
+            ],
+            "images": 1
+          }
+        ],
+        "layout": {
+          "originX": 21.03,
+          "originY": 17.100000000000023
+        }
+      }
+    },
+    "printComparison": {
+      "file": "print-comparison-letter-vs-a4.png",
+      "bytes": 373476,
+      "dimensions": [
+        1779,
+        1352
+      ],
+      "letterEmbeddedImages": [
+        [
+          2550,
+          3300
+        ]
+      ],
+      "a4EmbeddedImages": [
+        [
+          2480,
+          3508
+        ]
+      ]
+    },
+    "physicalCheck": {
+      "status": "not-performed-in-automation",
+      "reason": "The build environment has no hardware printer (only Microsoft Print to PDF), so a paper caliper measurement cannot be made here.",
+      "reviewerSteps": "Print sheet1-letter-300dpi.pdf and sheet2-a4-300dpi.pdf at 100% / Actual size with Fit to page off. Measure the first card horizontally and vertically and place a physical CR80 card over it. Record the two measurements and printer/browser details."
+    }
+  },
+  "artifacts": [
+    {
+      "name": "artwork-icon-picker-local-sample.png",
+      "bytes": 228777,
+      "sha256": "2fd07b47541356bdfb0acc2a35509b95ad260c0a7baedc356c044fc41b05c60d"
+    },
+    {
+      "name": "desktop-added-third-sheet.png",
+      "bytes": 199364,
+      "sha256": "01da0f6a9568ad45b9968aec2690bbeaee9c815a828b7f6f3d2b71b60b05c4f2"
+    },
+    {
+      "name": "desktop-after-clear-reload.png",
+      "bytes": 343250,
+      "sha256": "187c9f2ec9d754fa238cc68eec2c7f0dd46a17732900d1974fc5829041ce73d9"
+    },
+    {
+      "name": "desktop-artwork-and-icon-added.png",
+      "bytes": 371239,
+      "sha256": "01e095903a753b119d4a4f2bbed95a578f1a7d309004955abecebb2dccad5cd3"
+    },
+    {
+      "name": "desktop-edited-sheet1.png",
+      "bytes": 337510,
+      "sha256": "51517f9a6ad785d81ffb7c2f45a90bd74d26e41d017dedfdc742722a557ed0a5"
+    },
+    {
+      "name": "desktop-sample-sheet1.png",
+      "bytes": 336089,
+      "sha256": "340ac8e648b1641bb1b5407754ac3d1e6fc688e3ac72076caac1400e4d6fb390"
+    },
+    {
+      "name": "edited-sheet1-letter-300dpi.png",
+      "bytes": 2328503,
+      "sha256": "e322290413841df496d4d6343b565c618009a137130e8889f981945b9b59a59d"
+    },
+    {
+      "name": "edited-two-sheet-sample.mym",
+      "bytes": 525557,
+      "sha256": "344480272882de6c143261d0c881f250145fa740b91358488b67e2e1e931c7a1"
+    },
+    {
+      "name": "mobile-artwork-picker-inserted.png",
+      "bytes": 214978,
+      "sha256": "c25e1dbceab131f4440e78bb9df25375dc806fb92a7d9402ac6af69f4d5d3bd8"
+    },
+    {
+      "name": "mobile-artwork-picker.png",
+      "bytes": 276774,
+      "sha256": "751f36f53759ac368356a62ef15ddf441e27785fc59a204629a2e89b4a8e08f8"
+    },
+    {
+      "name": "mobile-inspector-open.png",
+      "bytes": 122160,
+      "sha256": "e61828345c5eaa4bd65419b1a13edd314ce4a94ae5e82cd457d46875a9788b0b"
+    },
+    {
+      "name": "mobile-sample-390.png",
+      "bytes": 275491,
+      "sha256": "1d13742c62017faf27af859c36f20c446bb4a0b6ce639d373a35486672d8ed97"
+    },
+    {
+      "name": "mobile-sheet2-a4-150dpi.png",
+      "bytes": 196179,
+      "sha256": "c9b55502f8d2d7bab466b72829468b9d3211b4aa5b13e5e4e110cbfa08a3e4f9"
+    },
+    {
+      "name": "mobile-sheet2-after-touch-drag.png",
+      "bytes": 195487,
+      "sha256": "a0bbc9899f1b352e54ad709d4fd4544b98878ec53441df491025683e59a274d1"
+    },
+    {
+      "name": "print-comparison-letter-vs-a4.png",
+      "bytes": 373476,
+      "sha256": "a3adaa8ade5c13dc5b93a3334e165a40ee7a992bcc3004eaf9082f3b2ea2842e"
+    },
+    {
+      "name": "print-measurement.json",
+      "bytes": 2172,
+      "sha256": "510e33d2498b0af22f5a0728391ccb9021834790ce9299e1a2dfa36cfb53e2af"
+    },
+    {
+      "name": "remote-denied-missing-artwork.png",
+      "bytes": 190564,
+      "sha256": "b1d47084afa1e33fbb043f0cfdb6a1c79a814bfcf86e39d9a4cae6ddbd88fe4f"
+    },
+    {
+      "name": "remote-image-consent.png",
+      "bytes": 128220,
+      "sha256": "dfa29ada723de05b68fbcd99c24f49ea551469325136dc506bc1ca18e43465a0"
+    },
+    {
+      "name": "remote-image-loaded-after-consent.png",
+      "bytes": 215558,
+      "sha256": "fcefec9e5c261d259cd08987af0aae8504b44377394bb932ac234bb8672336f3"
+    },
+    {
+      "name": "remote-invalid-content-still-missing.png",
+      "bytes": 220772,
+      "sha256": "8c02bc8dea54b75bfdfa61aca837a7a28bc8da05adb8f444a81a7312e2a69700"
+    },
+    {
+      "name": "remote-loaded-still-exportable.png",
+      "bytes": 173581,
+      "sha256": "91dea6996f8baa1ceb2a23baa86e92b5d8d10bf3fbb58ead9dcc937c9784934d"
+    },
+    {
+      "name": "sheet1-letter-150dpi.jpg",
+      "bytes": 259912,
+      "sha256": "c815ee2574a98bce26a7c4cc15a4e010042256ee72519d24969f3e16056f02ec"
+    },
+    {
+      "name": "sheet1-letter-300dpi.pdf",
+      "bytes": 2059957,
+      "sha256": "60266ee33360220a1d086a4c8a08843df33da526735c33ef8fcb065383000917"
+    },
+    {
+      "name": "sheet1-letter-300dpi.png",
+      "bytes": 2280179,
+      "sha256": "d4c3f521a7e11f589c414faa45d20d8c575ba81870d59b9d14791811e2da07e3"
+    },
+    {
+      "name": "sheet2-a4-300dpi.pdf",
+      "bytes": 332248,
+      "sha256": "95406df86e1482606e0ef0bc11fbde84ab532f0b9e9e1a15dd285113b9ba69e6"
+    },
+    {
+      "name": "two-sheet-combined-300dpi.pdf",
+      "bytes": 2391888,
+      "sha256": "b9ae542dc9a3506bc84b2372ab7a5a99dfcca07a8ef418090097944fb7d47d39"
+    },
+    {
+      "name": "unreadable-artwork-placeholder.png",
+      "bytes": 188160,
+      "sha256": "0db6c744acb00e837e43d2699517e762148527db431f61313381e16f1b6bd221"
+    }
+  ],
+  "finishedAt": "2026-12-30T04:34:34Z",
+  "result": "passed"
+}

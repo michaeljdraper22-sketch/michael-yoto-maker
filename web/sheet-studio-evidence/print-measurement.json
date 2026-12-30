@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-30T04:34:34Z",
+  "targets": {
+    "cardMm": [
+      53.98,
+      85.6
+    ],
+    "cornerRadiusMm": 3.18,
+    "letterMm": [
+      215.9,
+      279.4
+    ],
+    "a4Mm": [
+      210.0,
+      297.0
+    ],
+    "dpi": 300
+  },
+  "pdfMeasurements": {
+    "letter": {
+      "bytes": 2059957,
+      "sha256": "60266ee33360220a1d086a4c8a08843df33da526735c33ef8fcb065383000917",
+      "pageCount": 1,
+      "pages": [
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          "mediaBoxMm": [
+            215.9,
+            279.4
+          ],
+          "images": 1
+        }
+      ],
+      "layout": {
+        "originX": 23.980000000000004,
+        "originY": 8.300000000000011
+      }
+    },
+    "a4": {
+      "bytes": 332248,
+      "sha256": "95406df86e1482606e0ef0bc11fbde84ab532f0b9e9e1a15dd285113b9ba69e6",
+      "pageCount": 1,
+      "pages": [
+        {
+          "mediaBoxPt": [
+            0.0,
+            0.0,
+            595.276,
+            841.89
+          ],
+          "mediaBoxMm": [
+            210.0001,
+            297.0001
+          ],
+          "images": 1
+        }
+      ],
+      "layout": {
+        "originX": 21.03,
+        "originY": 17.100000000000023
+      }
+    }
+  },
+  "printComparison": {
+    "file": "print-comparison-letter-vs-a4.png",
+    "bytes": 373476,
+    "dimensions": [
+      1779,
+      1352
+    ],
+    "letterEmbeddedImages": [
+      [
+        2550,
+        3300
+      ]
+    ],
+    "a4EmbeddedImages": [
+      [
+        2480,
+        3508
+      ]
+    ]
+  },
+  "physicalCheck": {
+    "status": "not-performed-in-automation",
+    "reason": "The build environment has no hardware printer (only Microsoft Print to PDF), so a paper caliper measurement cannot be made here.",
+    "reviewerSteps": "Print sheet1-letter-300dpi.pdf and sheet2-a4-300dpi.pdf at 100% / Actual size with Fit to page off. Measure the first card horizontally and vertically and place a physical CR80 card over it. Record the two measurements and printer/browser details."
+  }
+}

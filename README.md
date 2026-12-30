@@ -55,6 +55,14 @@ the project folder. There is no build step and no npm.
   blank-page `+ Add sheet`, print-ready multi-page PDF / JPG / PNG (or ZIP)
   export with per-sheet selection for ISO CR80 cards, 9-up sheets on US Letter
   or A4, layers, and optional `.mym` project backups containing every sheet.
+- **Browser-only Sheet Studio (TOYO Maker milestone 1):** a standalone static
+  build in [`web/sheet-studio/`](web/sheet-studio/) runs with no Python,
+  FFmpeg, localhost service or extension. It opens the original two-sheet
+  sample, edits/adds sheets, imports untrusted `.mym` safely, autosaves
+  locally, offers a TOYO artwork/icon seam and exports PDF/PNG/JPG. See the
+  [milestone report](docs/SHEET-STUDIO-WEB-M1.md),
+  [static-build guide](web/sheet-studio/README.md) and the
+  [TOYO direction and compute boundary](docs/TOYO-MAKER-DIRECTION.md).
 - **Cover Upgrader:** turn the images *you* choose into finished portrait
   covers. Drop images onto cards in Sheet Studio, save the `.mym` (or press
   **Upgrade covers**), drop that save or raw images into Cover Upgrader, and
@@ -303,6 +311,13 @@ Node.js 18 or newer:
 ```sh
 node tests/test_compute_worker.mjs
 node tests/test_studio_export.mjs
+node tests/test_sheet_studio_validation.mjs
+
+# Optional real-browser acceptance test (Playwright + Chrome/Edge):
+python tests/test_sheet_studio_browser.py
+
+# After committing a clean tracked tree, build the review packages under deliverables/:
+python tests/package_toyo_m1.py
 ```
 
 ## Project layout
@@ -317,6 +332,8 @@ assets/             app icons
 tests/              offline unit tests and fixtures
 relay/              optional Cloudflare Worker for one-click report sending
 compute/            portable GitHub Actions job + Cloudflare Worker gateway
+web/sheet-studio/   standalone browser-only Sheet Studio static build (TOYO M1)
+web/sheet-studio-evidence/  browser test evidence, sample exports and print proof
 docs/               user guides, compute/integration handoff and release notes
 .github/            issue templates + icon compute workflow
 requirements.txt    Python dependencies
