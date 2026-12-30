@@ -6,6 +6,11 @@ to add an optional “make pixel icons from an image” path beside that library
 This repository now contains the compute path and a Cloudflare Worker gateway
 for exactly that, under the MIT licence.
 
+For the plain-English explanation of the developer's broader compute/account
+idea, the limits of free GitHub runners, the full-app feature map and a phased
+plan, see [TOYO compute roadmap](TOYO-COMPUTE-ROADMAP.md). This integration
+guide covers the first shipped slice only; it is not the whole-app plan.
+
 Nothing in this handoff was deployed into TOYO's production site or uses TOYO
 credentials. It is code, configuration and a tested GitHub Actions pattern
 that TOYO can own and adapt.

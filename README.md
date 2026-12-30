@@ -199,6 +199,9 @@ security and quota notes in
 [GitHub Actions icon compute](docs/GITHUB-ACTIONS-COMPUTE.md). For the TOYO
 handoff and a suggested staged roadmap for folding MYM functionality into
 another site, see [TOYO integration](docs/TOYO-INTEGRATION.md).
+The research notes behind that roadmap—including which parts fit free GitHub
+runners, which need a GPU budget, and which account/library tools should stay
+local—are in [TOYO compute roadmap](docs/TOYO-COMPUTE-ROADMAP.md).
 
 Research new references directly from DeepSeek (or another tool-using agent) with
 `python -m service.art_research_mcp` — see
