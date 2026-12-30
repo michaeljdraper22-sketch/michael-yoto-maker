@@ -25,10 +25,7 @@ site backend ──(Bearer API key)──► Cloudflare Worker ──► GitHub 
 | Worker gateway | `compute/cloudflare-worker/` | Authenticates job creation, dispatches Actions, polls runs, streams artifacts |
 
 This uses GitHub's own hosted runner token and a repository-scoped token held
-in the Worker. It does **not** create accounts, obtain other services' account
-tokens, pool free trials or delete accounts. Use GitHub under its current
-terms and quotas, and use any inference provider only through an account and
-contract you are entitled to.
+in the Worker. Use GitHub under its current terms and quotas.
 
 ## The job contract
 
@@ -201,8 +198,7 @@ handles CORS preflight for configured `ALLOWED_ORIGINS`.
   persist the job-to-run mapping (or pass `run_id` promptly).
 - **Quotas are not unlimited.** GitHub's terms, concurrency limits, abuse
   controls and artifact storage still apply. Check current GitHub pricing and
-  usage limits for your account/repository. Do not create accounts or rotate
-  tokens to evade them.
+  usage limits for your account/repository.
 - The Worker does not add user accounts, billing, a queue, or durable job
   history. Put those in the hosting app whose users you already authenticate.
 

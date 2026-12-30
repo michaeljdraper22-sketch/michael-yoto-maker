@@ -123,10 +123,7 @@ TOYO's hosted feature stays focused and cheap to operate.
 ## Limits to design around
 
 - **No accounts/tokens are manufactured.** The design uses GitHub's own hosted
-  runner credentials and a token TOYO controls. I did not add account-creation
-  automation, token harvesting, trial rotation or auto-deletion of third-party
-  accounts; those would violate provider terms and create exactly the
-  credential-handling risk a community site should avoid.
+  runner credentials and a token TOYO controls.
 - Public-repository logs/metadata are public. GitHub artifacts expire here
   after seven days; download and own what TOYO keeps. Do not describe public
   Actions as confidential compute.

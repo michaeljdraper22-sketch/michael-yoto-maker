@@ -26,6 +26,12 @@ the project folder. There is no build step and no npm.
   MP3s, choose bitrate, and keep the original downloads.
 - **Yoto:** connect your Yoto account with OAuth, browse and edit the Yoto
   Library, publish cards, and manage icons.
+- **Lantern hand-off:** export any prepared card as a Yackorder-layout 7z
+  (canonical filename, `playlist.json`, manifest, restoration map, MP3s, cover
+  and icons) from the card's **Files** tab, or consume cards through the
+  read-only `/api/lantern` API. For a friend on another PC, the token-protected
+  `lantern_bridge.py` plus a Cloudflare quick tunnel exposes only that API over
+  a temporary public HTTPS URL. See [Lantern export](docs/LANTERN-EXPORT.md).
 - **Pixel Art Lab (Icon Lab):** design 16×16 icons chapter by chapter, starting
   from real story evidence and clean references. Generate four local source
   illustrations, rework with notes, compare the official Soft / Balanced /
@@ -50,7 +56,10 @@ the project folder. There is no build step and no npm.
   fills the card edge-to-edge—no ambient border. It is
   separate from the 16px icon workflow and never uploads to Yoto. See
   [docs/COVER-ART-LAB.md](docs/COVER-ART-LAB.md) for the retrieval, review and
-  export flow.
+  export flow. Finished covers from Cover Upgrader can be imported as chosen
+  Cover Upgrader originals via **Open in Cover Art Lab** on a finished batch,
+  or **Send to Cover Art Lab** after dropping a finished `.mym`; imports are
+  idempotent and sort to the top of the lab.
 - **Sheet Studio:** multi-sheet projects with a filmstrip and page slider,
   blank-page `+ Add sheet`, print-ready multi-page PDF / JPG / PNG (or ZIP)
   export with per-sheet selection for ISO CR80 cards, 9-up sheets on US Letter
@@ -63,6 +72,15 @@ the project folder. There is no build step and no npm.
   [milestone report](docs/SHEET-STUDIO-WEB-M1.md),
   [static-build guide](web/sheet-studio/README.md) and the
   [TOYO direction and compute boundary](docs/TOYO-MAKER-DIRECTION.md).
+- **TOYO Maker browser proof (M2+ working build):** [`web/maker/`](web/maker/)
+  adds local in-browser MP3 preparation, a layered 720×1141 cover studio,
+  a browser-only Canvas/typed-array 16×16 icon finisher,
+  explicitly simulated Yoto publishing with idempotent recovery, and simulated
+  read-only library states. It links beside the unchanged M1 build. Start with
+  the [implementation status](docs/TOYO-MAKER-STATUS.md), [measured browser
+  audio proof](docs/TOYO-MAKER-M2-AUDIO-PROOF.md), [real-card test report](docs/TOYO-MAKER-REAL-CARD-TEST.md), [working decisions](docs/TOYO-MAKER-DECISIONS.md)
+  and [provider contract](docs/TOYO-MAKER-PROVIDER-CONTRACT.md). Live accounts,
+  Yoto calls, approved library access and TOYO deployment are not included.
 - **Cover Upgrader:** turn the images *you* choose into finished portrait
   covers. Drop images onto cards in Sheet Studio, save the `.mym` (or press
   **Upgrade covers**), drop that save or raw images into Cover Upgrader, and
@@ -165,9 +183,11 @@ Open **Pixel icons** from Home, My Cards, or Yoto Library. The full guide is
 [docs/PIXEL-ART-LAB.md](docs/PIXEL-ART-LAB.md).
 
 1. **Choose one book and chapter.** Adding a book from your Yoto Library is
-   local and read-only; it snapshots the original icon and never starts a model
-   on its own. Use the chapter list or select chapters and press **Load
-   selected** to queue missing four-source sets.
+   local and read-only; it snapshots the original icon and imports chapters.
+   It never starts a model or queue. Browsing books, opening chapters and
+   adding cards are safe. To generate, open a chapter's **Sources** screen and
+   press **Generate new sources…**, then confirm the one-chapter job. Marking
+   an image rejected only records that judgement; it does not launch a retry.
 2. **Ground the brief before generating.** Prefer actual saved illustrations
    or page-specific notes for the character look and story beat. A per-track
    transcript/digest is better than a cover or title. If the automatic brief
@@ -187,10 +207,14 @@ Open **Pixel icons** from Home, My Cards, or Yoto Library. The full guide is
    real 16px on warm, light, and dark fields. Crisp is a starting point, not a
    rule: Balanced or Soft can save a face; Classic can protect cream/white;
    Crisp+ often over-darkens. Choose what reads best, not a default.
-6. **Click the winning icon to reach Final.** Open **Winners** and press
-   **Accept chosen** to save your choices locally. This is not publishing.
-   **Replace on Yoto… → Approve → Apply** is a separate, explicit action with
-   backup and rollback; normal curation never touches the live card.
+6. **Click the winning icon to reach Final.** Open **Saved choices** and press
+   **Save choices** to keep your choices locally. This is not publishing.
+   The **Icon Lab overview** shows what is on a Yoto card, what is ready, and
+   what has no live card yet. **Publish ready icons…** lists the exact books
+   and cards, requires a confirmation tick, backs up every old icon/card state,
+   and offers per-icon rollback. Nothing is published by browsing, saving a
+   choice or exporting a handoff. A saved icon with no live Yoto card is shown
+   as waiting and is never sent to a guessed destination.
 
 Source generation needs a local MiniMax-H3-Image (`sd.cpp`) or Qwen-Image-Edit
 (ComfyUI) installation; model weights are not bundled in this repository.

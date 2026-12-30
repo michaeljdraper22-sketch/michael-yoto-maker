@@ -22,7 +22,7 @@
     busy: false, warmBusy: false, query: '', wheelAt: 0, wheelSum: 0, prefer: '',
     queue: null, research: null, expanded: {}, queueBusy: false, refBusy: false,
     cropDrag: null, dragDepth: 0, globalPollSig: '', pollBusy: false,
-    importBatch: null, features: {}, maxRefs: 16,
+    importBatch: null, features: {}, maxRefs: 16, publish: null,
   };
 
   function alive() { return !!(Q.root && Q.root.isConnected); }
@@ -52,7 +52,6 @@
   function syncQueue(q) {
     if (!q || typeof q !== 'object') return;
     Q.queue = q;
-    Q.expanded = Object.assign({}, q.expanded || {});
   }
   function queueBook(collection) { return (queueState().books || []).find((b) => b.collection === collection) || null; }
   function selectedCollections() { return (queueState().selected || []).slice(); }
@@ -114,6 +113,12 @@
     row.quickRound = (p.quick || {}).round || 0; row.winnerCandidateId = (p.winner || {}).candidateId || '';
     row.acceptedWinnerCandidateId = ((p.acceptedWinner || {}).candidateId === row.winnerCandidateId) ? row.winnerCandidateId : '';
     row.state = p.state; row.rawCount = (p.raws || []).length;
+    row.acceptedCurrent = !!row.acceptedWinnerCandidateId;
+    const ap = (p.applies || []).slice(-1)[0] || {};
+    row.liveApplied = !!(ap.status === 'applied' && !ap.rolledBackAt);
+    row.liveReuse = p.liveReuse && !row.acceptedCurrent ? p.liveReuse : null;
+    row.libraryVerified = !!((p.library || {}).verified);
+    row.cardId = (p.library || {}).cardId || '';
     if (row.winnerCandidateId) row.coverUrl = '/api/iconlab/projects/' + encodeURIComponent(p.id) + '/asset/' + encodeURIComponent(row.winnerCandidateId);
   }
   function applyProject(p, keepEditor) {
@@ -136,6 +141,7 @@
       Q.projects = data.projects || []; Q.books = data.books || []; Q.engine = data.engine || null;
       Q.maxRefs = Number(data.maxInputReferences) || Q.maxRefs || 16;
       Q.research = data.research || null; Q.features = data.features || {};
+      Q.publish = data.publish || null;
       let batch = data.importBatch || null;
       if (batch && batch.id === savedDismissedImport() && batch.status !== 'running') batch = null;
       Q.importBatch = batch;
@@ -198,10 +204,6 @@
     if (!collection) return;
     Q.book = collection; saveBook(collection); Q.screen = 'chapters'; Q.selectedId = ''; Q.project = null;
     Q.loading = false; Q.editor = null; Q.notice = null; Q.token++; renderAll();
-    const expanded = Object.assign({}, Q.expanded, { [collection]: true });
-    Q.expanded = expanded;
-    saveQueueChanges({ expanded: expanded }, false);
-    autofillBook(collection);
   }
 
   /* ------------------------------------------------------------------ */
@@ -229,7 +231,21 @@
     });
     return { chosen: chosen, accepted: accepted, pending: pending };
   }
+  function chapterNumber(p) {
+    const title = String(p.title || '');
+    let m = title.match(/\u00b7\s*(\d+)\s*\u00b7/);
+    if (m) return Number(m[1]);
+    m = String(p.id || '').match(/-(\d+)$/);
+    return m ? Number(m[1]) : 0;
+  }
   function chapterSort(a, b) {
+    // A collection can hold two distinct physical cards (for example the
+    // 7-part and 20-part Red Fern editions). Keep each card's chapters
+    // together and in track order rather than interleaving their part numbers.
+    const ac = String(a.cardId || ''), bc = String(b.cardId || '');
+    if (ac !== bc) return ac.localeCompare(bc);
+    const an = chapterNumber(a), bn = chapterNumber(b);
+    if (an && bn && an !== bn) return an - bn;
     const ax = String(a.id), bx = String(b.id);
     let am = ax.match(/ch-(\d+)-(\d+)$/), bm = bx.match(/ch-(\d+)-(\d+)$/);
     if (am || bm) return Number((am || [])[2] || 0) - Number((bm || [])[2] || 0);
@@ -249,12 +265,37 @@
     }
     return t || p.title || '';
   }
+  function displayTitle(p, bookTitle) {
+    let t = shortChapter(p, bookTitle);
+    // Generated chapter projects carry a date/code prefix for provenance.
+    // Keep that identifier as a tooltip, not as the human-facing chapter name.
+    t = t.replace(/^[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{8}\s*\u00b7\s*\d+\s*\u00b7\s*/i, '');
+    const part = t.match(/\(part\s+(\d+)\)\s*$/i);
+    if (part) t = 'Part ' + part[1];
+    return t || shortChapter(p, bookTitle);
+  }
+  function chapterState(p) {
+    if (p.liveApplied) return { key: 'live', label: 'On Yoto card' };
+    if (hasLiveReuse(p)) return { key: 'live', label: 'On Yoto card \u00b7 reused icon' };
+    if (p.acceptedCurrent || (p.winnerCandidateId && p.acceptedWinnerCandidateId === p.winnerCandidateId)) {
+      return (p.libraryVerified && p.cardId) ? { key: 'ready', label: 'Ready to publish' } : { key: 'waiting', label: 'Card not live yet' };
+    }
+    if (p.winnerCandidateId) return { key: 'chosen', label: 'Choice not saved yet' };
+    return { key: 'todo', label: 'No icon chosen yet' };
+  }
+  function publishCounts() {
+    return Object.assign({ total: Q.projects.length, onCards: 0, readyToPublish: 0, needsLiveCard: 0, liveReused: 0, chosenNotAccepted: 0, needsIcon: 0 }, (Q.publish || {}).counts || {});
+  }
+  function hasLiveReuse(p) { return !!(p.liveReuse && p.liveReuse.sourceProjectId); }
   function booksLive() {
     return (Q.books || []).map((b) => {
       const rows = Q.projects.filter((p) => (p.collection || 'Other') === b.collection);
       const chosen = rows.filter((p) => p.winnerCandidateId).length;
       const accepted = rows.filter((p) => p.winnerCandidateId && p.acceptedWinnerCandidateId === p.winnerCandidateId).length;
-      return Object.assign({}, b, { chapterCount: rows.length, chosenCount: chosen, acceptedCount: accepted });
+      const liveCount = rows.filter((p) => p.liveApplied || hasLiveReuse(p)).length;
+      const readyCount = rows.filter((p) => p.acceptedCurrent && p.libraryVerified && !p.liveApplied).length;
+      const waitingCount = rows.filter((p) => p.acceptedCurrent && !p.libraryVerified && !p.liveApplied).length;
+      return Object.assign({}, b, { chapterCount: rows.length, chosenCount: chosen, acceptedCount: accepted, liveCount: liveCount, readyCount: readyCount, waitingCount: waitingCount });
     });
   }
   function bookInfo(collection) {
@@ -301,8 +342,7 @@
     const books = booksLive();
     el.innerHTML = '<div class="qlab-brand"><b>Icon Lab</b><span class="qlab-engine ' + eng.cls + '" title="' + esc(eng.title) + '"><i></i>' + esc(eng.txt) + '</span></div>' +
       '<input class="qlab-search" id="qlabSearch" type="search" placeholder="Find a book…" value="' + esc(Q.query) + '" autocomplete="off" spellcheck="false" aria-label="Find a book">' +
-      '<div class="qlab-count">' + books.length + ' book' + (books.length === 1 ? '' : 's') + ' in Icon Lab</div>' +
-      '<button type="button" class="qlab-pickbook" data-q="open-library"><span>＋</span> Pick books from Yoto library</button>' +
+      '<div class="qlab-count">' + books.length + ' book' + (books.length === 1 ? '' : 's') + '</div>' +
       '<div class="qlab-list" id="qlabList"></div>' +
       '<div class="qlab-sidequeue" id="qlabSideQueue"></div>';
     renderSideList();
@@ -311,48 +351,24 @@
   function renderSideList() {
     const el = $('#qlabList', Q.root); if (!el) return;
     const q = Q.query.trim().toLowerCase();
-    const selected = selectedCollections();
     const books = booksLive().filter((b) => {
       if (!q) return true;
       const chapters = chaptersForBook(b.collection).map((p) => p.title).join(' ');
       return [b.title, b.author, b.collection, chapters].join(' ').toLowerCase().includes(q);
     });
-    let html = '<div class="qlab-selrow"><button type="button" data-q="select-all-books">Select all</button><button type="button" data-q="unselect-all-books">Unselect all</button><span>' + selected.length + ' selected</span></div>';
-    if (!books.length) { el.innerHTML = html + '<div class="qlab-sidenone">No match</div>'; return; }
-    html += books.map((b) => {
+    if (!books.length) { el.innerHTML = '<div class="qlab-sidenone">No match</div>'; return; }
+    el.innerHTML = books.map((b) => {
       const active = b.collection === Q.book;
-      const expanded = !!Q.expanded[b.collection];
-      const checked = selected.includes(b.collection);
       const cover = b.coverUrl ? '<img src="' + esc(b.coverUrl) + '" alt="">' : '<span class="qlab-booknoimg">' + esc((b.title || '?').slice(0, 1)) + '</span>';
-      let row = '<div class="qlab-bookrow' + (active ? ' active' : '') + '">' +
-        '<label class="qlab-bookcheck" title="Tick for the book queue"><input type="checkbox" data-select-book="' + esc(b.collection) + '"' + (checked ? ' checked' : '') + ' aria-label="Select ' + esc(b.title) + ' for loading"><span></span></label>' +
-        '<button type="button" class="qlab-bookitem' + (active ? ' on' : '') + '" data-q="select-book" data-collection="' + esc(b.collection) + '" title="' + esc(b.title) + '"><span class="qlab-bookthumb">' + cover + '</span><span class="qlab-booktext"><b>' + esc(b.title) + '</b><small>' + esc(b.author || (b.chapterCount + ' chapters')) + '</small><span class="qlab-bookprog"><i style="width:' + Math.round((b.chosenCount / Math.max(1, b.chapterCount)) * 100) + '%"></i></span><em>' + b.chosenCount + ' of ' + b.chapterCount + ' chosen</em></span></button>' +
-        '<button type="button" class="qlab-expander" data-q="toggle-book-expand" data-collection="' + esc(b.collection) + '" aria-expanded="' + expanded + '" aria-label="' + (expanded ? 'Hide' : 'Show') + ' chapters of ' + esc(b.title) + '" title="' + (expanded ? 'Hide chapters' : 'Show chapters') + '">' + (expanded ? '▾' : '▸') + '</button></div>';
-      if (expanded) {
-        const chapters = chaptersForBook(b.collection);
-        row += '<div class="qlab-sidechapters">' + chapters.map((p) => {
-          const step = p.quickStep === 'final' ? 'Final' : (p.quickStep === 'icons' ? 'Icons' : 'Sources');
-          return '<button type="button" class="qlab-chapteritem' + (p.id === Q.selectedId && Q.screen === 'work' ? ' on' : '') + '" data-q="select-project" data-id="' + esc(p.id) + '" title="' + esc(p.title) + '"><span>' + esc(shortChapter(p, b.title)) + '</span><b class="s-' + esc(p.quickStep || 'sources') + '">' + step + '</b></button>';
-        }).join('') + '</div>';
-      }
-      return row;
+      const allLive = b.chapterCount > 0 && b.liveCount === b.chapterCount;
+      const status = allLive ? 'All on Yoto' : (b.waitingCount ? b.waitingCount + ' ready · card not live' : (b.readyCount ? b.readyCount + ' ready to publish' : b.liveCount + ' of ' + b.chapterCount + ' on Yoto'));
+      return '<button type="button" class="qlab-bookitem' + (active ? ' on' : '') + '" data-q="select-book" data-collection="' + esc(b.collection) + '" title="' + esc(b.title) + '"><span class="qlab-bookthumb">' + cover + '</span><span class="qlab-booktext"><b>' + esc(b.title) + '</b><small class="' + (allLive ? 'good' : (b.waitingCount ? 'waiting' : '')) + '">' + esc(status) + '</small><span class="qlab-bookprog"><i style="width:' + Math.round((b.liveCount / Math.max(1, b.chapterCount)) * 100) + '%"></i></span></span></button>';
     }).join('');
-    el.innerHTML = html;
   }
   function renderSideQueue() {
     const el = $('#qlabSideQueue', Q.root); if (!el) return;
-    const q = queueState(), t = q.totals || {};
-    let info = 'Tick books, then load them all at once.';
-    if (t.selectedBooks) {
-      info = t.cached + ' ready · ' + t.waiting + ' to load';
-      if (t.running) info += ' · ' + t.running + ' running';
-      if (t.queued) info += ' · ' + t.queued + ' queued';
-      if (t.paused) info += ' · ' + t.paused + ' paused';
-    }
-    let html = '<div class="qlab-sideqhead"><b>' + t.selectedBooks + ' book' + (t.selectedBooks === 1 ? '' : 's') + ' selected</b><span>' + esc(info) + '</span></div>';
-    if (t.selectedBooks) html += '<button type="button" class="qlab-primary" data-q="queue-start"' + (Q.queueBusy ? ' disabled' : '') + '>' + (Q.queueBusy ? 'Preparing…' : 'Load selected') + '</button>';
-    if (q.queueActiveCount > 0) html += '<button type="button" class="qlab-back danger" data-q="queue-pause">Pause queue</button>';
-    el.innerHTML = html;
+    el.innerHTML = '<button type="button" class="qlab-pickbook" data-q="open-library"><span>＋</span> Add books from Yoto library</button>' +
+      '<div class="qlab-sidefoot">Adding a book only imports it. No icon jobs start automatically.</div>';
   }
 
   /* ------------------------------------------------------------------ */
@@ -362,7 +378,11 @@
   function toolsHtml() {
     const wc = winnerCounts();
     const note = Q.project ? '<button type="button" class="qlab-winnersbtn qlab-notebtn" data-q="open-project-note" title="Notes saved for this chapter — no milestone needed">Notes</button>' : '';
-    return '<div class="qlab-headtools">' + note + '<label class="qlab-warmtoggle' + ((Q.engine || {}).keepWarm ? ' on' : '') + '" title="Off by default. Checked: load the local model and keep it running after work until you uncheck this box."><input type="checkbox" id="qlabKeepWarm"' + ((Q.engine || {}).keepWarm ? ' checked' : '') + (Q.warmBusy ? ' disabled' : '') + '><i></i><span>Keep model warm</span></label><button type="button" class="qlab-winnersbtn" data-q="open-winners" title="Saved and chosen winners"><span>Winners</span><b>' + wc.accepted + '</b><i>/' + wc.chosen + '</i></button>' + (wc.pending.length ? '<button type="button" class="qlab-acceptbtn" data-q="accept-winners">Accept chosen (' + wc.pending.length + ')</button>' : '') + '</div>';
+    const ready = publishCounts().readyToPublish || 0;
+    return '<div class="qlab-headtools">' + note +
+      (ready ? '<button type="button" class="qlab-primary qlab-publishbtn" data-q="open-publish">Publish ready icons (' + ready + ')…</button>' : '') +
+      '<button type="button" class="qlab-winnersbtn" data-q="open-winners" title="Saved icon choices"><span>Saved choices</span><b>' + wc.accepted + '</b></button>' +
+      (wc.pending.length ? '<button type="button" class="qlab-acceptbtn" data-q="accept-winners">Save choices (' + wc.pending.length + ')</button>' : '') + '</div>';
   }
 
   function queueBarHtml() {
@@ -386,6 +406,10 @@
 
   function importBatchBannerHtml() {
     const b = Q.importBatch; if (!b) return '';
+    // Successful imports are already reflected in the book list. Keep the
+    // banner for live progress and real failures only; never leave an old
+    // "queued N jobs" receipt sitting at the top of the studio.
+    if (b.status !== 'running' && b.status !== 'error' && b.status !== 'interrupted') return '';
     const running = b.status === 'running';
     const total = Number(b.total || 0), processed = Number(b.processed || 0);
     const added = Number(b.added || 0), failed = Number(b.failed || 0);
@@ -426,31 +450,58 @@
   function booksLandingHtml() {
     const books = booksLive();
     const last = Q.projects.find((p) => p.id === savedLast());
+    const counts = publishCounts();
+    const onCards = counts.onCards + counts.liveReused;
     const cards = books.map((b) => {
-      const pct = Math.round((b.chosenCount / Math.max(1, b.chapterCount)) * 100);
-      return '<button type="button" class="qlab-bookcard" data-q="select-book" data-collection="' + esc(b.collection) + '"><div class="qlab-bookcover">' + (b.coverUrl ? '<img class="' + (b.coverIsIcon ? 'pixel' : '') + '" src="' + esc(b.coverUrl) + '" alt="">' : '<span>' + esc((b.title || '?').slice(0, 1)) + '</span>') + '<em>' + b.chapterCount + ' chapters</em></div><div class="qlab-bookcardbody"><b>' + esc(b.title) + '</b><small>' + esc(b.author || 'Yoto book') + '</small><div class="qlab-bookprog"><i style="width:' + pct + '%"></i></div><span>' + b.chosenCount + ' of ' + b.chapterCount + ' winners chosen</span></div></button>';
+      const pct = Math.round((b.liveCount / Math.max(1, b.chapterCount)) * 100);
+      const allLive = b.chapterCount > 0 && b.liveCount === b.chapterCount;
+      const waiting = b.waitingCount > 0;
+      const status = allLive ? (b.chapterCount + ' of ' + b.chapterCount + ' on Yoto cards')
+        : (waiting ? (b.waitingCount + ' icon' + (b.waitingCount === 1 ? '' : 's') + ' saved · card not live yet')
+          : (b.readyCount ? (b.readyCount + ' ready to publish') : (b.liveCount + ' of ' + b.chapterCount + ' on Yoto cards')));
+      return '<button type="button" class="qlab-bookcard ' + (allLive ? 'is-live' : (waiting ? 'is-waiting' : (b.readyCount ? 'is-ready' : ''))) + '" data-q="select-book" data-collection="' + esc(b.collection) + '" data-state="' + (allLive ? 'live' : (waiting ? 'waiting' : (b.readyCount ? 'ready' : 'draft'))) + '"><div class="qlab-bookcover">' + (b.coverUrl ? '<img class="' + (b.coverIsIcon ? 'pixel' : '') + '" src="' + esc(b.coverUrl) + '" alt="">' : '<span>' + esc((b.title || '?').slice(0, 1)) + '</span>') + '<em>' + b.liveCount + ' / ' + b.chapterCount + ' on Yoto</em></div><div class="qlab-bookcardbody"><b>' + esc(b.title) + '</b><small>' + esc(b.author || 'Yoto book') + '</small><div class="qlab-bookprog"><i style="width:' + pct + '%"></i></div><span class="qlab-bookstatus">' + esc(status) + '</span></div></button>';
     }).join('');
-    return '<div class="qlab-head"><div class="qlab-heading"><div class="qlab-col">Icon Lab</div><h1>Choose a book</h1></div>' + toolsHtml() + '</div><div id="qlabNotice"></div>' +
-      '<div class="qlab-booksview">' + importBatchBannerHtml() + '<div class="qlab-booksintro"><span>Pick a book to work through its chapters and icons.</span>' + (last ? '<button type="button" class="qlab-primary" data-q="continue-last" data-id="' + esc(last.id) + '">Continue · ' + esc(last.title) + ' →</button>' : '') + '</div>' +
-      queueBarHtml() +
+    const readyGroups = (Q.publish || {}).readyGroups || [];
+    const needsGroups = (Q.publish || {}).needsLiveCardGroups || [];
+    let calls = '';
+    if (counts.readyToPublish) {
+      calls += '<div class="qlab-readycall"><span><b>' + counts.readyToPublish + ' accepted icon' + (counts.readyToPublish === 1 ? ' is' : 's are') + ' ready to publish.</b> Only linked Yoto cards will change, with a backup first.</span><button type="button" class="qlab-primary" data-q="open-publish">Review &amp; publish…</button></div>';
+    }
+    if (needsGroups.length) calls += '<div class="qlab-tasklist">' + needsGroups.map((g) => '<button type="button" class="qlab-task" data-q="select-book" data-collection="' + esc(g.collection) + '"><span class="qlab-taskicon">!</span><span><b>' + esc(g.collection) + ' · ' + g.count + ' icon' + (g.count === 1 ? '' : 's') + ' waiting</b><em>Saved on the local draft card. No live Yoto card exists for these icons yet, so nothing was sent.</em></span><i>View chapters →</i></button>').join('') + '</div>';
+    return '<div class="qlab-head"><div class="qlab-heading"><div class="qlab-col">Icon Lab · Overview</div><h1>Your icons, at a glance</h1></div>' + toolsHtml() + '</div><div id="qlabNotice"></div>' +
+      '<div class="qlab-booksview">' + importBatchBannerHtml() +
+      '<div class="qlab-overview" aria-label="Publication summary">' +
+        '<div class="qlab-stat good"><span>On Yoto cards</span><b>' + onCards + '</b><em>' + counts.onCards + ' saved choices + ' + counts.liveReused + ' reused placements</em></div>' +
+        '<div class="qlab-stat ' + (counts.readyToPublish ? 'ready' : 'quiet') + '"><span>Ready to publish</span><b>' + counts.readyToPublish + '</b><em>accepted and linked to a live card</em></div>' +
+        '<div class="qlab-stat ' + (counts.needsLiveCard ? 'warn' : 'quiet') + '"><span>Card not live yet</span><b>' + counts.needsLiveCard + '</b><em>saved icons waiting for a real card</em></div>' +
+        '<div class="qlab-engnote' + ((Q.engine || {}).state === 'running' || (Q.engine || {}).state === 'warming' || (Q.engine || {}).state === 'loading_model' ? ' busy' : '') + '"><i></i><span>' + ((Q.engine || {}).state === 'running' ? 'An icon job is running because you confirmed it.' : 'No generation is running. Nothing starts from browsing or adding a card.') + '</span></div>' +
+      '</div>' + calls +
+      '<div class="qlab-booksintro"><span>Choose a book to inspect its chapters, review choices, or edit an icon.</span>' + (last ? '<button type="button" class="qlab-back" data-q="continue-last" data-id="' + esc(last.id) + '">Continue · ' + esc(displayTitle(last, last.collection)) + ' →</button>' : '') + '</div>' +
       (books.length ? '<div class="qlab-bookgrid">' + cards + '</div>' : '<div class="qlab-empty-state"><p>No books in Icon Lab yet.</p></div>') +
-      '<button type="button" class="qlab-addbook" data-q="open-library"><span>＋</span><b>Add books from Yoto library</b><small>Choose one or several at once — they are added and queued automatically.</small></button></div>';
+      '<button type="button" class="qlab-addbook" data-q="open-library"><span>＋</span><b>Add books from Yoto library</b><small>Imports locally only. It never starts image generation.</small></button></div>';
   }
 
   function bookOverviewHtml() {
     const b = bookInfo(Q.book), rows = chaptersForBook(Q.book);
-    const first = rows.find((p) => !p.winnerCandidateId) || rows[0];
-    const pct = Math.round((b.chosenCount / Math.max(1, rows.length)) * 100);
-    const qb = queueBook(Q.book), cstate = {};
-    ((qb && qb.chapters) || []).forEach((c) => { cstate[c.projectId] = c.state; });
-    const stateText = { cached: 'Ready', running: 'Working', queued: 'Queued', paused: 'Paused', waiting: 'Needs loading' };
-    const cards = rows.map((p) => {
-      const step = p.winnerCandidateId ? 'Final' : (p.quickStep === 'icons' ? 'Icons' : 'Sources');
-      const st = cstate[p.id] || (p.rawCount >= 4 ? 'cached' : 'waiting');
-      return '<button type="button" class="qlab-chaptercard' + (p.winnerCandidateId ? ' chosen' : '') + '" data-q="select-project" data-id="' + esc(p.id) + '"><div class="qlab-chapterart">' + (p.coverUrl ? '<img class="' + (p.coverIsIcon ? 'pixel' : '') + '" src="' + esc(p.coverUrl) + '" alt="" loading="lazy">' : '<span>' + esc((p.title || '?').slice(0, 1)) + '</span>') + (p.winnerCandidateId ? '<em>WINNER</em>' : '') + '</div><div class="qlab-chaptertitle"><b>' + esc(p.title) + '</b><small class="s-' + esc(p.quickStep || 'sources') + '">' + step + '</small><small class="qlab-cstate st-' + esc(st) + '">' + esc(stateText[st] || st) + '</small></div></button>';
+    const first = rows.find((p) => !(p.liveApplied || hasLiveReuse(p))) || rows[0];
+    const pct = Math.round((b.liveCount / Math.max(1, rows.length)) * 100);
+    const groups = new Map();
+    rows.forEach((p) => { const k = p.cardId || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+    const multiple = groups.size > 1;
+    const groupsHtml = Array.from(groups.entries()).map(([cid, list]) => {
+      const cards = list.map((p) => {
+        const st = chapterState(p);
+        return '<button type="button" class="qlab-chaptercard st-' + st.key + '" data-q="select-project" data-id="' + esc(p.id) + '" data-state="' + st.key + '"><div class="qlab-chapterart">' + (p.coverUrl ? '<img class="' + (p.coverIsIcon ? 'pixel' : '') + '" src="' + esc(p.coverUrl) + '" alt="" loading="lazy">' : '<span>' + esc((displayTitle(p, b.title) || '?').slice(0, 1)) + '</span>') + '<em class="qlab-cardstate st-' + st.key + '">' + esc(st.label) + '</em></div><div class="qlab-chaptertitle"><b title="' + esc(p.title) + '">' + esc(displayTitle(p, b.title)) + '</b><small class="qlab-cstate st-' + st.key + '">' + esc(st.label) + '</small></div></button>';
+      }).join('');
+      const head = multiple ? '<div class="qlab-cardgrouphead"><b>Card ' + esc(cid || list[0].id) + '</b><span>' + list.length + ' chapters</span></div>' : '';
+      return '<section class="qlab-cardgroup">' + head + '<div class="qlab-chaptergrid">' + cards + '</div></section>';
     }).join('');
+    const bannerBits = [esc(b.author || 'Yoto book'), rows.length + ' chapters'];
+    if (b.readyCount) bannerBits.push(b.readyCount + ' ready to publish');
+    if (b.waitingCount) bannerBits.push(b.waitingCount + ' saved · no live card yet');
+    if (multiple) bannerBits.push(groups.size + ' actual cards');
     return '<div class="qlab-head"><button type="button" class="qlab-back" data-q="books">← Books</button><div class="qlab-heading"><div class="qlab-col">' + esc(b.author || 'Yoto book') + '</div><h1 title="' + esc(b.title) + '">' + esc(b.title) + '</h1></div>' + toolsHtml() + '</div><div id="qlabNotice"></div>' +
-      '<div class="qlab-bookoverview"><div class="qlab-bookbanner"><div class="qlab-bookbannerart">' + (b.coverUrl ? '<img src="' + esc(b.coverUrl) + '" alt="">' : '') + '</div><div class="qlab-bookbannertext"><b>' + b.chosenCount + ' of ' + rows.length + ' winners chosen</b><span>' + esc(b.author || '') + ' · ' + rows.length + ' chapters</span><div class="qlab-bookprog big"><i style="width:' + pct + '%"></i></div></div>' + (first ? '<button type="button" class="qlab-primary" data-q="select-project" data-id="' + esc(first.id) + '">' + (b.chosenCount === rows.length ? 'Review ' : 'Continue · ') + esc(first.title) + ' →</button>' : '') + '</div>' + queueBarHtml() + '<div class="qlab-chaptergrid">' + cards + '</div></div>';
+      '<div class="qlab-bookoverview"><div class="qlab-bookbanner"><div class="qlab-bookbannerart">' + (b.coverUrl ? '<img src="' + esc(b.coverUrl) + '" alt="">' : '') + '</div><div class="qlab-bookbannertext"><b>' + b.liveCount + ' of ' + rows.length + ' icons on Yoto cards</b><span>' + bannerBits.join(' · ') + '</span><div class="qlab-bookprog big"><i style="width:' + pct + '%"></i></div></div>' + (first ? '<button type="button" class="qlab-primary" data-q="select-project" data-id="' + esc(first.id) + '">' + (b.liveCount === rows.length ? 'Review ' : 'Continue · ') + esc(displayTitle(first, b.title)) + ' →</button>' : '') + '</div>' + groupsHtml + '</div>';
   }
 
   function renderMain() {
@@ -468,7 +519,7 @@
     const tabs = [['sources', 'Sources'], ['icons', 'Icons'], ['final', 'Final']];
     root.innerHTML = '<div class="qlab-head">' +
       '<div class="qlab-nav"><button type="button" data-q="prev" title="Previous chapter (↑)" aria-label="Previous chapter">↑</button><span>' + (idx + 1) + ' / ' + rows.length + '</span><button type="button" data-q="next" title="Next chapter (↓)" aria-label="Next chapter">↓</button></div>' +
-      '<div class="qlab-heading"><div class="qlab-col">' + esc(book.title || p.collection || '') + '</div><h1 title="' + esc(p.title) + '">' + esc(p.title) + '</h1></div>' +
+      '<div class="qlab-heading"><div class="qlab-col">' + esc(book.title || p.collection || '') + '</div><h1 title="' + esc(p.title) + '">' + esc(displayTitle(p, book.title || p.collection || '')) + '</h1></div>' +
       toolsHtml() + '</div>' +
       '<div class="qlab-steps" role="tablist" aria-label="Icon workflow">' + tabs.map((t, i) => '<button type="button" role="tab" aria-selected="' + (step === t[0]) + '" class="qlab-step' + (step === t[0] ? ' on' : '') + '" data-q="step" data-step="' + t[0] + '"><i>' + (i + 1) + '</i>' + t[1] + '</button>').join('') + '</div>' +
       '<div id="qlabNotice"></div>' + jobStrip(p) +
@@ -547,7 +598,7 @@
       }).join('') + '</select></label>';
     }
     top += '</div><div class="qlab-bartools">';
-    if (!busyStarting) top += '<button type="button" class="qlab-mini" data-q="new-sources" title="Generate four new source illustrations locally">＋ New set of 4</button>';
+    if (!busyStarting) top += '<button type="button" class="qlab-mini qlab-generate" data-q="new-sources" title="Starts a local image-generation job after you confirm">＋ Generate new sources…</button>';
     top += '</div></div>';
     const cards = SLOTS.map((slot) => {
       const r = bySlot[slot];
@@ -613,13 +664,18 @@
     if (!c) {
       return '<div class="qlab-empty-state"><p>' + (kept ? 'Original kept.' : 'No final icon chosen yet.') + '</p>' + (kept ? '<button type="button" class="qlab-back" data-q="reopen">Reopen</button>' : '<button type="button" class="qlab-back" data-q="step" data-step="icons">← Pick an icon</button>') + '</div>';
     }
-    const lib = p.library || {}, old = originalUrl(p), title = p.title || '', shortStage = c.stageLabel === 'Crisp+ / ink emphasis' ? 'Crisp+' : (c.stageLabel || 'Final');
+    const lib = p.library || {}, old = originalUrl(p), title = displayTitle(p, p.collection || ''), shortStage = c.stageLabel === 'Crisp+ / ink emphasis' ? 'Crisp+' : (c.stageLabel || 'Final');
     const newCard = '<div class="qlab-ywrap"><div class="qlab-ycard new"><div class="qlab-yart"><div class="qlab-yscreen"><img src="' + esc(c.url) + '" width="16" height="16" alt="New 16 by 16 icon at actual size"></div><div class="qlab-ytext"><b>' + esc(title) + '</b><span>NEW ICON · 1×</span></div></div><div class="qlab-yfoot"><span>' + esc(lib.cardTitle || p.collection || 'YOTO') + '</span><i>Y</i></div></div><em>New card</em></div>';
     const oldCard = '<div class="qlab-ywrap"><div class="qlab-ycard old">' + (old ? '<div class="qlab-yart"><div class="qlab-yscreen"><img src="' + esc(old) + '" width="16" height="16" alt="Original 16 by 16 icon at actual size"></div><div class="qlab-ytext"><b>' + esc(title) + '</b><span>ORIGINAL · 1×</span></div></div>' : '<div class="qlab-noold">No original snapshot</div>') + '<div class="qlab-yfoot"><span>' + esc(lib.cardTitle || p.collection || 'YOTO') + '</span><i>Y</i></div></div><em>Original</em></div>';
     const notes = (c.qcNotices || []).map((n) => n.kind === 'curator-regression' ? 'Eyes check: this crisp option lost the boy’s eyes.' : (n.text || '')).concat(c.warnings || []);
-    let actions = '<button type="button" class="qlab-back" data-q="step" data-step="icons">← Pick another icon</button><button type="button" class="qlab-back" data-q="open-rework-icon" data-id="' + esc(c.id) + '">Rework with notes</button><button type="button" class="qlab-back danger" data-q="reject-icon" data-id="' + esc(c.id) + '">Reject &amp; retry</button><span class="qlab-grow"></span>';
+    let actions = '<button type="button" class="qlab-back" data-q="step" data-step="icons">← Pick another icon</button><button type="button" class="qlab-back" data-q="open-rework-icon" data-id="' + esc(c.id) + '">Rework with notes</button><button type="button" class="qlab-back danger" data-q="reject-icon" data-id="' + esc(c.id) + '">Reject icon</button><span class="qlab-grow"></span>';
     if (applied) {
-      actions += '<span class="qlab-status good">Applied on Yoto</span><button type="button" class="qlab-primary danger" data-q="rollback">Restore original</button>';
+      const hasBackup = last && last.backupId && (p.backups || []).some((b) => b.id === last.backupId);
+      actions += '<span class="qlab-status good">' + (last.source === 'live-verification' ? 'Verified on the Yoto card' : 'Applied on Yoto') + '</span>' +
+        (hasBackup ? '<button type="button" class="qlab-primary danger" data-q="rollback">Restore previous icon</button>' : '');
+    } else if (p.acceptedWinner && p.acceptedWinner.candidateId === c.id) {
+      actions += lib.verified ? '<button type="button" class="qlab-primary" data-q="open-publish">Publish accepted icons…</button>'
+        : '<span class="qlab-status">Saved · waiting for a live Yoto card</span>';
     } else if (p.approval && p.approval.approvedAt) {
       actions += '<button type="button" class="qlab-back" data-q="reopen-approval">Cancel</button><button type="button" class="qlab-primary" data-q="apply">Replace on Yoto</button>';
     } else if (p.replaceAuthorized && lib.verified) {
@@ -692,8 +748,18 @@
       const plain = ed.mode === 'note' || ed.mode === 'project-note';
       const placeholder = ed.mode === 'note' ? 'Note for yourself…' : (ed.mode === 'project-note' ? 'Notes for this chapter — saved as you go, no milestone needed…' : 'What should change? Keep the eyes, less ink, brighter cake…');
       const action = ed.mode === 'note' ? 'save-note' : (ed.mode === 'project-note' ? 'save-project-note' : 'submit-rework');
-      buttons = '<button type="button" class="qlab-primary" data-q="' + action + '">' + (plain ? 'Save note' : 'Send rework') + '</button><button type="button" class="qlab-back" data-q="editor-close">Cancel</button>';
+      buttons = '<button type="button" class="qlab-primary" data-q="' + action + '">' + (plain ? 'Save note' : 'Start rework job') + '</button><button type="button" class="qlab-back" data-q="editor-close">Cancel</button>';
       body = '<textarea id="qlabEditorText" class="qlab-textarea" rows="3" placeholder="' + esc(placeholder) + '">' + esc(ed.text || '') + '</textarea>' + (ed.sub ? '<div class="qlab-dialogsub">' + esc(ed.sub) + '</div>' : '');
+    } else if (ed.mode === 'publish') {
+      const pc = publishCounts(), groups = (Q.publish || {}).readyGroups || [];
+      body = '<div class="qlab-publishsummary"><b>Only these live Yoto chapters will change</b><p>Accepted 16×16 icons are uploaded as-is. Titles, audio, order, covers and every other card stay untouched. The old card state and icon are backed up for rollback.</p>' +
+        (groups.length ? '<div class="qlab-publishgroups">' + groups.map((g) => '<div><span><b>' + esc(g.collection) + '</b><small>' + esc((g.cardIds || []).join(', ')) + '</small></span><em>' + g.count + ' icon' + (g.count === 1 ? '' : 's') + '</em></div>').join('') + '</div>' : '<div class="qlab-winnone">No accepted icons are waiting for publication.</div>') +
+        '<label class="qlab-check"><input type="checkbox" id="qlabConfirmPublish"> I understand this replaces the current icon on ' + pc.readyToPublish + ' live Yoto chapter' + (pc.readyToPublish === 1 ? '' : 's') + '.</label></div>';
+      buttons = '<button type="button" class="qlab-back" data-q="editor-close">Not now</button><button type="button" id="qlabPublishGo" class="qlab-primary" data-q="publish-confirm" disabled>Publish ' + pc.readyToPublish + ' icon' + (pc.readyToPublish === 1 ? '' : 's') + ' to Yoto</button>';
+    } else if (ed.mode === 'confirm-sources') {
+      const chapter = Q.project ? displayTitle(Q.project, (bookInfo(Q.project.collection || 'Other') || {}).title || '') : '';
+      body = '<div class="qlab-confirmtext"><b>Start one image-generation job?</b><p>This asks the local model to make new source illustrations for <strong>' + esc(chapter) + '</strong>. It can use the GPU and take several minutes.</p><p>Only this chapter starts. Nothing else in the studio will be queued.</p></div>';
+      buttons = '<button type="button" class="qlab-back" data-q="editor-close">Cancel — start nothing</button><button type="button" class="qlab-primary" data-q="confirm-new-sources">Start generation for this chapter</button>';
     } else if (ed.mode === 'approve') {
       const title = (Q.project && Q.project.title) || '';
       body = '<label class="qlab-check"><input type="checkbox" id="qlabConfirmSize"> I checked old vs new at actual card size.</label><label class="qlab-confirmlabel">Type the exact title <code>' + esc(title) + '</code></label><input class="qlab-input" id="qlabConfirmTitle" autocomplete="off" spellcheck="false" placeholder="' + esc(title) + '">';
@@ -706,13 +772,13 @@
         const c = w.chosen, label = c.stageLabel === 'Crisp+ / ink emphasis' ? 'Crisp+' : (c.stageLabel || 'Icon');
         return '<div class="qlab-winrow"><img src="' + esc(c.url) + '" alt=""><div class="qlab-wintitle"><b>' + esc(w.title) + '</b><small>' + esc(label) + ' · ' + esc(c.palette === 'vivid' ? 'Vivid' : 'Classic') + '</small></div><span class="qlab-winstatus ' + (w.accepted ? 'ok' : 'pending') + '">' + (w.accepted ? 'Saved ✓' : 'Chosen') + '</span></div>';
       }).join('') + '</div>').join('') + '</div>' : '<div class="qlab-winnone">No winners chosen yet. Click an icon on the Icons step to choose one.</div>';
-      buttons = (board.pendingCount > 0 ? '<button type="button" class="qlab-primary" data-q="accept-winners">Accept chosen (' + board.pendingCount + ')</button>' : '') + '<button type="button" class="qlab-back" data-q="editor-close">Close</button>';
+      buttons = (board.pendingCount > 0 ? '<button type="button" class="qlab-primary" data-q="accept-winners">Save choices (' + board.pendingCount + ')</button>' : '') + '<button type="button" class="qlab-back" data-q="editor-close">Close</button>';
     } else if (ed.mode === 'library') {
       const stats = librarySelectionStats(ed);
       body = '<input class="qlab-input qlab-libsearch" id="qlabLibSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Search your Yoto library by book or author…" value="' + esc(ed.query || '') + '">' +
         '<div class="qlab-libtools"><button type="button" class="qlab-back" data-q="library-select-all"' + (ed.batchBusy || !stats.visibleAddable ? ' disabled' : '') + '>Select all</button><button type="button" class="qlab-back" data-q="library-unselect-all"' + (ed.batchBusy || !stats.selected ? ' disabled' : '') + '>Unselect all</button><span id="qlabLibCount">' + esc(librarySummary(ed)) + '</span></div>' +
         '<div class="qlab-librows" id="qlabLibRows">' + libraryRowsHtml(ed) + '</div>' +
-        '<div class="qlab-libnote">Selected books are added one at a time and queued for local source images, one chapter at a time. Come back later to pick a favourite source; then <b>Make icon options</b> builds the pixel ladder. Nothing is chosen, replaced or published for you.</div>';
+        '<div class="qlab-libnote"><b>Import only.</b> Selected books are added to Icon Lab with their chapters, covers and original-icon snapshots. <b>No source images, icons or model jobs start.</b> You choose when to generate from a chapter later, and publication is always a separate confirmation.</div>';
       buttons = '<button type="button" class="qlab-back" data-q="editor-close">Close</button><button type="button" id="qlabLibAddBtn" class="qlab-primary" data-q="library-batch-add"' + (ed.batchBusy || !stats.selected ? ' disabled' : '') + '>' + esc(libraryAddLabel(ed)) + '</button>';
     } else if (ed.mode === 'refurl') {
       body = '<div class="qlab-dialogsub">Paste a direct image address (right-click an image → Copy image address), or copy the image itself and press Ctrl+V on the Sources screen.</div><input class="qlab-input" id="qlabRefUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/picture.jpg" value="' + esc(ed.url || '') + '">';
@@ -759,7 +825,7 @@
   function libraryAddLabel(ed) {
     if (ed.batchBusy) return ed.batchText || 'Adding…';
     const n = librarySelectionStats(ed).selected;
-    return n ? 'Add & queue ' + n + ' book' + (n === 1 ? '' : 's') : 'Add & queue';
+    return n ? 'Add ' + n + ' book' + (n === 1 ? '' : 's') + ' to Icon Lab' : 'Add books to Icon Lab';
   }
   function libraryRowsHtml(ed) {
     if (ed.loading) return '<div class="qlab-winnone"><span class="qlab-spin"></span> Loading your Yoto library…</div>';
@@ -794,7 +860,7 @@
   async function legacyBatchImport(ed, ids) {
     // Compatibility for a browser tab opened against an older still-running
     // server process: use the original single-card endpoint sequentially.
-    const cols = [], errors = [];
+    const errors = [];
     let added = 0, already = 0;
     try {
       for (let i = 0; i < ids.length; i++) {
@@ -805,28 +871,17 @@
           const res = await api('/api/iconlab/library/import', { method: 'POST', json: { cardId: ids[i] } });
           Q.projects = res.projects || Q.projects; Q.books = res.books || Q.books;
           if (res.already) already++;
-          else { added++; if (res.book && res.book.collection) cols.push(res.book.collection); }
+          else added++;
         } catch (err) { errors.push((card.title || ids[i]) + ': ' + (err.message || String(err))); }
       }
       ed.batchBusy = false; ed.batchText = '';
-      let queued = 0, queueErr = '';
-      if (cols.length) {
-        try {
-          const q = await api('/api/iconlab/queue/start', { method: 'POST', json: { collections: cols, remember: true } });
-          Q.projects = q.projects || Q.projects; Q.engine = q.engine || Q.engine; Q.engSig = ''; syncQueue(q.queue);
-          queued = Number(q.queued || 0);
-        } catch (err) { queueErr = ' Queue could not start: ' + (err.message || String(err)); }
-      }
       Q.editor = null; Q.screen = 'books'; Q.book = ''; Q.selectedId = ''; Q.project = null; Q.loading = false; Q.token++;
-      Q.notice = { kind: (errors.length || queueErr) ? 'err' : 'good', keep: true,
+      Q.notice = { kind: errors.length ? 'err' : 'good', keep: true,
         text: 'Added ' + added + ' book' + (added === 1 ? '' : 's') + ' to Icon Lab.'
           + (already ? ' ' + already + ' already present.' : '')
           + (errors.length ? ' ' + errors.length + ' failed: ' + errors[0] : '')
-          + (queued ? ' Queued ' + queued + ' chapter job' + (queued === 1 ? '' : 's') + '.' : '')
-          + queueErr
-          + ' The running server is the older build; restart the app when its queue is free to load the source-first queue.' };
-      renderAll(); renderNotice(); schedulePoll();
-      refreshQueueOnly();
+          + ' No model jobs were started.' };
+      renderAll(); renderNotice();
     } catch (err) {
       ed.batchBusy = false; ed.batchText = '';
       if (Q.editor === ed) fail(err, true);
@@ -870,13 +925,14 @@
       const bsig = batch ? [batch.id, batch.status, batch.phase, batch.processed, batch.total, batch.added,
         batch.already, batch.failed, batch.currentTitle, batch.queueQueued, batch.queueNew,
         batch.queueError, batch.error, batch.updatedAt] : null;
-      const gsig = JSON.stringify([esig, q.activeCount, q.queueActiveCount, q.updatedAt,
+      const gsig = JSON.stringify([esig, q.activeCount, q.queueActiveCount, q.updatedAt, idx.publish || null,
         bsig, idx.features || null,
         (q.books || []).map((b) => [b.collection, b.cached, b.running, b.queued, b.paused, b.waiting]),
-        (idx.projects || []).map((p) => [p.id, p.rawCount, p.hasFullSourceSet, p.quickStep, p.quickRound, p.winnerCandidateId])]);
+        (idx.projects || []).map((p) => [p.id, p.rawCount, p.hasFullSourceSet, p.quickStep, p.quickRound, p.winnerCandidateId, p.liveApplied, p.libraryVerified])]);
       if (gsig !== Q.globalPollSig) {
         Q.globalPollSig = gsig; Q.engSig = esig;
         Q.engine = nextEng; Q.projects = idx.projects || Q.projects; Q.books = idx.books || Q.books;
+        Q.publish = idx.publish || Q.publish;
         Q.research = idx.research || Q.research; Q.features = idx.features || Q.features || {};
         Q.importBatch = batch; syncQueue(q);
         if (Q.root) {
@@ -1052,7 +1108,7 @@
 
   async function action(name, el) {
     const p = Q.project;
-    if (!p && !['dismiss-notice', 'dismiss-import', 'prev', 'next', 'select-project', 'select-book', 'books', 'continue-last', 'open-library', 'library-add', 'library-open', 'library-select-all', 'library-unselect-all', 'library-batch-add', 'open-winners', 'accept-winners', 'select-all-books', 'unselect-all-books', 'toggle-book-expand', 'queue-start', 'queue-pause'].includes(name)) return;
+    if (!p && !['dismiss-notice', 'dismiss-import', 'prev', 'next', 'select-project', 'select-book', 'books', 'continue-last', 'open-library', 'library-add', 'library-open', 'library-select-all', 'library-unselect-all', 'library-batch-add', 'open-winners', 'accept-winners', 'open-publish', 'publish-confirm', 'select-all-books', 'unselect-all-books', 'toggle-book-expand', 'queue-start', 'queue-pause'].includes(name)) return;
     switch (name) {
       case 'dismiss-notice': notice(''); return;
       case 'prev': navigate(-1); return;
@@ -1158,20 +1214,19 @@
           const res = await api('/api/iconlab/library/import', { method: 'POST', json: { cardId: id } });
           Q.projects = res.projects || Q.projects; Q.books = res.books || Q.books;
           Q.editor = null; Q.book = res.book.collection; saveBook(Q.book); Q.screen = 'chapters'; Q.selectedId = ''; Q.project = null; Q.loading = false;
-          Q.notice = { kind: 'good', text: res.already ? 'That book is already in Icon Lab.' : ('Added “' + res.book.title + '” · ' + res.book.chapterCount + ' chapters.') };
+          Q.notice = { kind: 'good', text: res.already ? 'That book is already in Icon Lab.' : ('Added “' + res.book.title + '” · ' + res.book.chapterCount + ' chapters. No jobs were started.') };
           renderAll();
-          if (!res.already) autofillBook(Q.book);
         } catch (err) { if (Q.editor) Q.editor.addingId = ''; fail(err, true); }
         return;
       }
       case 'step': { const st = el.dataset.step; applyProject((await patched(p, { step: st })).project, true); return; }
       case 'select-source': { if (activeJob(p)) return; applyProject((await patched(p, { step: 'sources', sourceWinnerId: el.dataset.id })).project, true); return; }
       case 'palette': { applyProject((await patched(p, { palette: el.dataset.val })).project, true); return; }
-      case 'open-winners': { const board = await api('/api/iconlab/winners'); openEditor({ mode: 'winners', title: 'Chosen winners', board: board }); return; }
+      case 'open-winners': { const board = await api('/api/iconlab/winners'); openEditor({ mode: 'winners', title: 'Saved icon choices', board: board }); return; }
       case 'accept-winners': {
         const ids = winnerCounts().pending; if (!ids.length) { closeEditor(); return; }
         const res = await api('/api/iconlab/winners/accept', { method: 'POST', json: { projectIds: ids } });
-        const msg = 'Saved ' + res.acceptedNow + ' chosen winner' + (res.acceptedNow === 1 ? '' : 's') + ' locally. You can keep choosing and accept more later.';
+        const msg = 'Saved ' + res.acceptedNow + ' icon choice' + (res.acceptedNow === 1 ? '' : 's') + ' locally. This did not publish or start a job.';
         Q.editor = null;
         await refreshProject();
         if (res.projects) Q.projects = res.projects;
@@ -1191,14 +1246,20 @@
       }
       case 'pick-icon': { applyProject((await api(apiPath('/winner'), { method: 'POST', json: { candidateId: el.dataset.id } })).project, true); return; }
       case 'new-sources': {
+        if (Q.busy || jobIsActive(activeJob(p))) return;
+        openEditor({ mode: 'confirm-sources', title: 'Start image generation?' }); return;
+      }
+      case 'confirm-new-sources': {
         if (Q.busy) return; Q.busy = true; if (el) el.disabled = true;
+        Q.editor = null; renderOverlay();
         try {
           try {
             const ctx = await api(apiPath('/context'), { method: 'POST', json: { refresh: false } });
             if (ctx.project) Q.project = ctx.project;
           } catch (ctxErr) { /* existing brief/references remain usable */ }
           await api(apiPath('/jobs'), { method: 'POST', json: { kind: 'starters', guidance: '' } });
-          Q.notice = null; await refreshProject(); Q.pollSig = ''; schedulePoll(); refreshQueueOnly();
+          Q.notice = { kind: 'good', keep: true, text: 'Started one image-generation job for this chapter only.' };
+          await refreshProject(); Q.pollSig = ''; schedulePoll();
         } catch (err) { fail(err); renderMain(); } finally { Q.busy = false; } return;
       }
       case 'cancel-job': { const r = await api('/api/iconlab/jobs/' + encodeURIComponent(el.dataset.id) + '/cancel', { method: 'POST', json: {} }); if (r.engine) { Q.engine = r.engine; Q.engSig = ''; } await refreshProject(); schedulePoll(); return; }
@@ -1230,10 +1291,9 @@
       case 'reject-raw': {
         if (Q.busy || activeJob(p)) return; const r = p.raws.find((x) => x.id === el.dataset.id); if (!r) return; Q.busy = true;
         try {
-          await api(apiPath('/raws/' + encodeURIComponent(r.id)), { method: 'PATCH', json: { mark: 'reject' } });
-          await api(apiPath('/jobs'), { method: 'POST', json: { kind: 'starters', guidance: 'The reviewer rejected the previous attempt. Generate a fresh alternative set: vary pose, staging, expressions and seed noticeably while keeping the named characters and exact story beat. Avoid the rejected composition.' } });
-          await refreshProject(); Q.pollSig = '';
-          Q.notice = { kind: 'good', text: 'Rejected. The model is trying a fresh set; the rejected image is kept in history.' };
+          const res = await api(apiPath('/raws/' + encodeURIComponent(r.id)), { method: 'PATCH', json: { mark: 'reject' } });
+          Q.notice = { kind: 'good', keep: true, text: 'Marked rejected. No new job was started; the image is kept in history. Use Generate new sources when you want another set.' };
+          if (res.project) applyProject(res.project, true); else await refreshProject();
           renderAll(); schedulePoll();
         } catch (err) { fail(err); renderAll(); } finally { Q.busy = false; } return;
       }
@@ -1241,10 +1301,9 @@
         if (Q.busy || activeJob(p)) return; const c = p.candidates.find((x) => x.id === el.dataset.id); if (!c) return; Q.busy = true;
         const label = c.stageLabel === 'Crisp+ / ink emphasis' ? 'Crisp+' : (c.stageLabel || 'pixel');
         try {
-          await api(apiPath('/candidates/' + encodeURIComponent(c.id)), { method: 'PATCH', json: { rejected: true } });
-          await api(apiPath('/jobs'), { method: 'POST', json: { kind: 'refine', rawId: c.rawId, feedback: 'The reviewer rejected the ' + label + ' (' + (c.palette === 'vivid' ? 'Vivid' : 'Classic') + ') icon option. Generate a fresh alternative source illustration that fixes what made that option weak at 16×16. Keep the identity and must-show cue clear and readable.' } });
-          await refreshProject(); Q.pollSig = '';
-          Q.notice = { kind: 'good', text: 'Rejected ' + label + '. The model is trying again; the previous art is kept in history.' };
+          const res = await api(apiPath('/candidates/' + encodeURIComponent(c.id)), { method: 'PATCH', json: { rejected: true } });
+          Q.notice = { kind: 'good', keep: true, text: 'Marked ' + label + ' rejected. No new job was started; the previous art is kept. Use Rework with notes if you want the model to try again.' };
+          if (res.project) applyProject(res.project, true); else await refreshProject();
           renderAll(); schedulePoll();
         } catch (err) { fail(err); renderAll(); } finally { Q.busy = false; } return;
       }
@@ -1261,6 +1320,30 @@
         if (ed.mode === 'rework-source') { const r = p.raws.find((x) => x.id === ed.rawId); if (r && note !== (r.feedback || '').trim()) { try { await api(apiPath('/raws/' + encodeURIComponent(ed.rawId)), { method: 'PATCH', json: { feedback: note } }); } catch (err) { fail(err, true); return; } } }
         try { await api(apiPath('/jobs'), { method: 'POST', json: { kind: 'refine', rawId: ed.rawId, feedback: feedback } }); Q.editor = null; Q.busy = false; await refreshProject(); Q.pollSig = ''; schedulePoll(); }
         catch (err) { fail(err, true); } return;
+      }
+      case 'open-publish': {
+        const board = await api('/api/iconlab/publish'); Q.publish = board;
+        if (!board.counts || !board.counts.readyToPublish) { notice('No accepted icons are waiting to publish.', 'good'); return; }
+        openEditor({ mode: 'publish', title: 'Publish accepted icons to Yoto?' }); return;
+      }
+      case 'publish-confirm': {
+        const chk = $('#qlabConfirmPublish', Q.root);
+        if (!chk || !chk.checked) { notice('Tick the confirmation first. Nothing was sent.'); return; }
+        const ids = ((Q.publish || {}).readyProjectIds || []).slice();
+        if (!ids.length) { closeEditor(); return; }
+        const btn = $('#qlabPublishGo', Q.root);
+        if (btn) { btn.disabled = true; btn.textContent = 'Publishing ' + ids.length + ' icons…'; }
+        try {
+          const res = await api('/api/iconlab/publish/apply', { method: 'POST', json: { projectIds: ids, confirm: true } });
+          Q.publish = res.publish || Q.publish; Q.editor = null;
+          const errs = res.errors || [];
+          const summary = 'Published ' + res.appliedCount + ' accepted icon' + (res.appliedCount === 1 ? '' : 's') + ' to Yoto. Old icons were backed up for rollback.'
+            + (errs.length ? ' ' + errs.length + ' could not be published: ' + errs[0].error : '');
+          await loadIndex();
+          Q.notice = { kind: errs.length ? 'err' : 'good', keep: true, text: summary };
+          renderAll();
+        } catch (err) { fail(err, true); }
+        return;
       }
       case 'open-approve': openEditor({ mode: 'approve', title: 'Replace on Yoto?' }); return;
       case 'approve-submit': {
@@ -1295,6 +1378,11 @@
       return;
     }
     if (t.id === 'qlabKeepWarm') { setWarm(t.checked).catch((err) => fail(err)); return; }
+    if (t.id === 'qlabConfirmPublish') {
+      const btn = $('#qlabPublishGo', Q.root);
+      if (btn) btn.disabled = !t.checked;
+      return;
+    }
     if (t.dataset && t.dataset.selectBook !== undefined) {
       const col = t.dataset.selectBook, set = selectedCollections(), i = set.indexOf(col);
       if (t.checked && i < 0) set.push(col);
@@ -1479,7 +1567,7 @@
     Q.root = null; Q.host = null; Q.projects = []; Q.books = []; Q.engine = null; Q.selectedId = ''; Q.project = null;
     Q.queue = null; Q.research = null; Q.expanded = {}; Q.queueBusy = false; Q.refBusy = false; Q.cropDrag = null; Q.dragDepth = 0; Q.globalPollSig = ''; Q.pollBusy = false; Q.importBatch = null; Q.features = {};
     Q.screen = 'books'; Q.book = '';
-    Q.loading = false; Q.token++; Q.pollSig = ''; Q.engSig = ''; Q.editor = null; Q.notice = null; Q.busy = false; Q.warmBusy = false; Q.query = ''; Q.wheelAt = 0; Q.wheelSum = 0;
+    Q.loading = false; Q.token++; Q.pollSig = ''; Q.engSig = ''; Q.editor = null; Q.notice = null; Q.busy = false; Q.warmBusy = false; Q.query = ''; Q.wheelAt = 0; Q.wheelSum = 0; Q.publish = null;
   }
   function renderAll() {
     if (!alive()) return;

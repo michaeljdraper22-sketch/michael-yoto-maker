@@ -1321,7 +1321,7 @@ def test_book_queue_selection_bulk_start_cache_pause_resume(box):
 
 
 @with_sandbox
-def test_batch_yoto_import_queues_all_selected_books_for_h3_sources_only(box):
+def test_batch_yoto_import_adds_books_locally_without_starting_model_jobs(box):
     from service import yotolib
     spawned = []
     box.patch(iconlab, "_runtime_ready", lambda *a, **k: (True, []))
@@ -1349,17 +1349,15 @@ def test_batch_yoto_import_queues_all_selected_books_for_h3_sources_only(box):
     assert b["status"] == "done", b
     assert b["processed"] == 2 and b["added"] == 2 and b["failed"] == 0, b
     assert sorted(b["collections"]) == ["Batch Book 1", "Batch Book 2"]
-    assert b["queueAutoIcons"] is False and b["queueRunId"] and b["queueQueued"] == 4, b
+    # Adding library books is only a local catalog import.  It must not start
+    # a worker, create a queue run, or reserve any chapters for generation.
+    assert b["queueAutoIcons"] is False and b["queueRunId"] == "" and b["queueQueued"] == 0, b
     projects = [p for p in iconlab.list_projects() if p["collection"].startswith("Batch Book")]
     assert sorted({p["collection"] for p in projects}) == ["Batch Book 1", "Batch Book 2"]
     assert len(projects) == 4
-    jobs = iconlab._all_jobs()
-    assert len(jobs) == 4
-    assert all(not j.get("autoIcons") and j["queueRunId"] == b["queueRunId"] for j in jobs)
-    assert all(j["options"]["engine"] == iconlab.MINIMAX_IMAGE_ENGINE for j in jobs)
-    assert all(j["kind"] == "starters" and j["status"] == "queued" for j in jobs)
+    assert iconlab._all_jobs() == [] and spawned == []
     q = iconlab._queue_load()
-    assert sorted(q["selected"]) == ["Batch Book 1", "Batch Book 2"]
+    assert q["selected"] == []
     # The index summary is compact (no per-card result array), full record is persisted.
     summary = iconlab.latest_import_batch_summary()
     assert summary["id"] == bid and summary["processed"] == 2 and "results" not in summary
@@ -1844,6 +1842,131 @@ def test_opt_in_lean_two_source_job_prompts_progress_and_auto_options(box):
     # A chapter is considered filled after its own lean set (2 slots), not four.
     assert iconlab._has_full_source_set({"raws": [{"round": 1, "slot": "A"}, {"round": 1, "slot": "B"}]}) is True
     assert iconlab._has_full_source_set({"raws": [{"round": 1, "slot": "A"}]}) is False
+
+
+@with_sandbox
+def test_accepted_publication_requires_confirmation_backs_up_and_can_roll_back(box):
+    """Saving a winner stays local; a confirmed batch writes only bound cards."""
+    from service import yotolib
+    pid = "seuss-16"
+    original = icon_bytes((52, 110, 180, 255))
+    pngs = {}
+    title = "Dr. Seuss - The Cat in the Hat"
+    live_raw = {"cardId": "AbC12", "title": "Dr. Seuss Favourites", "metadata": {"private": "backup only"}, "content": {"chapters": [
+        {"key": "ch-1-16", "title": title, "display": {"icon16x16": "yoto:#old16"},
+         "tracks": [{"key": "tr-1-16", "display": {"icon16x16": "yoto:#old16"}}]},
+    ]}}
+    calls = {"set": 0, "write": 0}
+    box.patch(yotolib, "get_card", lambda cid: {
+        "card": {"cardId": cid, "title": "Dr. Seuss Favourites", "author": "Dr. Seuss"},
+        "chapters": [{"key": "ch-1-16", "title": title, "icon": "yoto:#old16", "tracks": 1}]})
+    box.patch(yotolib, "_raw_card", lambda cid: copy.deepcopy(live_raw))
+    box.patch(yotolib, "icon_bytes", lambda ref: original if ref in ("old16", "yoto:#old16") else pngs["new"])
+    box.patch(yotolib, "_client", lambda: object())
+    def fake_set_icon(card_id, chapter_key, data):
+        calls["set"] += 1
+        assert card_id == "AbC12" and chapter_key == "ch-1-16" and data == pngs["new"]
+        for ch in live_raw["content"]["chapters"]:
+            if ch["key"] == chapter_key:
+                ch["display"]["icon16x16"] = "yoto:#freshnew"
+                for tr in ch["tracks"]:
+                    tr["display"]["icon16x16"] = "yoto:#freshnew"
+        return {"chapters": [{"key": chapter_key, "title": title, "icon": "yoto:#freshnew"}]}
+    def fake_write(raw, client):
+        calls["write"] += 1
+        live_raw["content"]["chapters"] = copy.deepcopy(raw["content"]["chapters"])
+    box.patch(yotolib, "set_icon", fake_set_icon)
+    box.patch(yotolib, "_write", fake_write)
+    iconlab.get_project(pid)
+    p = iconlab.choose_winner(pid, {"candidateId": "raw-archive--s3-classic"})
+    cand = next(c for c in p["candidates"] if c["id"] == "raw-archive--s3-classic")
+    pngs["new"] = (box.store / "projects" / pid / cand["file"]).read_bytes()
+    assert calls["set"] == 0
+    iconlab.accept_chosen_winners([pid])
+    # Accepted but not linked: never ready and never silently published.
+    board = iconlab.publish_board()
+    assert board["counts"]["readyToPublish"] == 0 and board["counts"]["needsLiveCard"] == 1
+    iconlab.bind_project(pid, {"cardId": "AbC12", "chapterKey": "ch-1-16"})
+    board = iconlab.publish_board()
+    assert board["counts"]["readyToPublish"] == 1 and board["readyProjectIds"] == [pid]
+    raises(iconlab.IconLabError, lambda: iconlab.publish_accepted_winners([pid], confirm=False), "Confirmation is required")
+    assert calls["set"] == 0 and iconlab.publish_board()["counts"]["readyToPublish"] == 1
+    res = iconlab.publish_accepted_winners([pid], confirm=True)
+    assert res["ok"] is True and res["appliedCount"] == 1 and calls["set"] == 1, res
+    assert res["publish"]["counts"]["onCards"] == 1 and res["publish"]["counts"]["readyToPublish"] == 0
+    fresh = iconlab.get_project(pid)
+    assert fresh["state"] == "applied"
+    rec = fresh["applies"][-1]
+    assert rec["backupId"] and rec["candidateSha256"] == cand["sha256"]
+    backup = next(b for b in fresh["backups"] if b["id"] == rec["backupId"])
+    assert backup["oldIconSha256"] == iconlab._sha(original) and backup["source"] == "accepted-winner batch publication"
+    assert (box.store / "projects" / pid / backup["oldIconFile"]).read_bytes() == original
+    assert (box.store / "projects" / pid / backup["rawCardFile"]).is_file()
+    # Asking again is idempotent and does not upload or rewrite.
+    again = iconlab.publish_accepted_winners([pid], confirm=True)
+    assert again["appliedCount"] == 0 and again["skippedCount"] == 1 and calls["set"] == 1
+    # Ordinary rollback restores the old chapter/track icon fields from the backup.
+    rolled = iconlab.rollback_replacement(pid)
+    assert rolled["state"] == "winner_chosen"
+    assert live_raw["content"]["chapters"][0]["display"]["icon16x16"] == "yoto:#old16"
+    assert live_raw["content"]["chapters"][0]["tracks"][0]["display"]["icon16x16"] == "yoto:#old16"
+    assert calls["write"] == 1 and iconlab.publish_board()["counts"]["readyToPublish"] == 1
+
+
+@with_sandbox
+def test_existing_live_match_is_recorded_without_upload_or_fake_rollback(box):
+    from service import yotolib
+    pid = "seuss-16"
+    title = "Dr. Seuss - The Cat in the Hat"
+    box.patch(yotolib, "get_card", lambda cid: {
+        "card": {"cardId": cid, "title": "Dr. Seuss Favourites", "author": "Dr. Seuss"},
+        "chapters": [{"key": "ch-1-16", "title": title, "icon": "yoto:#old16", "tracks": 1}]})
+    box.patch(yotolib, "icon_bytes", lambda mid: icon_bytes((52, 110, 180, 255)))
+    iconlab.get_project(pid)
+    p = iconlab.choose_winner(pid, {"candidateId": "raw-archive--s3-classic"})
+    expected = (box.store / "projects" / pid / next(c for c in p["candidates"] if c["id"] == "raw-archive--s3-classic")["file"]).read_bytes()
+    iconlab.accept_chosen_winners([pid])
+    iconlab.bind_project(pid, {"cardId": "AbC12", "chapterKey": "ch-1-16"})
+    raw = {"cardId": "AbC12", "content": {"chapters": [{"key": "ch-1-16", "title": title, "display": {"icon16x16": "yoto:#liveaccepted"}}]}}
+    box.patch(yotolib, "_raw_card", lambda cid: copy.deepcopy(raw))
+    box.patch(yotolib, "icon_bytes", lambda mid: expected)
+    box.patch(yotolib, "set_icon", lambda *a, **k: (_ for _ in ()).throw(AssertionError("verification must not upload")))
+    res = iconlab.verify_live_publications()
+    assert res["ok"] is True and res["verifiedAlreadyLive"] == 1 and res["publish"]["counts"]["onCards"] == 1
+    fresh = iconlab.get_project(pid)
+    assert fresh["state"] == "applied" and fresh["applies"][-1]["backupId"] == ""
+    assert fresh["applies"][-1]["source"] == "live-verification"
+    assert iconlab.publish_board()["counts"]["readyToPublish"] == 0
+
+
+@with_sandbox
+def test_dismissing_stopped_queue_jobs_hides_them_without_deleting_history(box):
+    iconlab.get_project("seuss-16")
+    stopped = {
+        "id": "job-20261229-000001-stopped", "projectId": "seuss-16", "status": "canceled",
+        "kind": "starters", "queueRunId": "queue-test", "resumable": True,
+        "createdAt": "2026-12-29T00:00:01Z", "updatedAt": "2026-12-29T00:00:01Z",
+    }
+    manual = {
+        "id": "job-20261229-000002-manual", "projectId": "seuss-16", "status": "done",
+        "kind": "refine", "resumable": False,
+        "createdAt": "2026-12-29T00:00:02Z", "updatedAt": "2026-12-29T00:00:02Z",
+    }
+    for job in (stopped, manual):
+        iconlab._write_json(iconlab._job_path(job["id"]), job)
+    iconlab.update_queue_state({"selected": ["Dr. Seuss stories"], "expanded": {"Dr. Seuss stories": True}})
+    before = iconlab._queue_context()
+    assert before["totals"]["paused"] >= 1 and before["selected"]
+    res = iconlab.dismiss_stopped_queue_jobs()
+    assert res["dismissed"] == 1
+    assert iconlab._queue_context()["totals"]["paused"] == 0
+    assert iconlab._queue_load()["selected"] == [] and iconlab._queue_load()["expanded"] == {}
+    visible = {j["id"] for j in iconlab._all_jobs()}
+    assert stopped["id"] not in visible and manual["id"] in visible
+    # The stopped job stays on disk as a non-resumable history record.
+    raw = iconlab._read_json(iconlab._job_path(stopped["id"]))
+    assert raw["status"] == "canceled" and raw["dismissedAt"] and raw["resumable"] is False
+    assert raw["dismissedReason"]
 
 
 if __name__ == "__main__":

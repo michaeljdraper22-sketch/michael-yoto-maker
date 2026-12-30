@@ -22,7 +22,6 @@ The first reviewable handoff is **only the standalone Sheet Studio**. Audio prep
 - [x] TOYO owns live deployment, sign-in/accounts and production integrations. Use mock data until an interface is agreed.
 - [x] Do not put long-lived Yoto tokens, library credentials or private browser sessions in the web build.
 - [x] Do not put member conversions on GitHub Actions. Use Actions only for CI, tests and packaging software in this repository that maintains it.
-- [x] No automated free-account creation, token pooling or account rotation. Any paid or hosted service must be a TOYO-owned account with a budget.
 - [x] Do not commit personal data: use invented accounts, original/synthetic recordings, no local machine paths, private titles, temporary upload links or credentials.
 - [x] Do not start milestone 2 until milestone 1's handoff is reviewed.
 

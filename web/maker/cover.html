@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TOYO Maker Cover Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1821">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/cover.css">
+</head>
+<body class="cover-page">
+<header class="cv-topbar">
+  <div class="cv-brand"><span class="cv-logo" aria-hidden="true">✦</span><div><span class="cv-eyebrow">TOYO MAKER</span><h1>Cover Studio</h1></div></div>
+  <div class="cv-project"><label for="coverProjectName">Project</label><input id="coverProjectName" maxlength="70" value="The Lantern Club" spellcheck="false"></div>
+  <div class="cv-top-actions">
+    <span class="cv-save-state" id="coverSaveState" role="status">Loading draft…</span>
+    <button type="button" class="cv-btn cv-btn-ghost" id="btnCoverReset" title="Restore the original sample cover">Reset sample</button>
+    <button type="button" class="cv-btn cv-btn-gold" id="btnExportJpg">Export JPG proof</button>
+    <button type="button" class="cv-btn cv-btn-primary" id="btnExportPng">Export PNG proof</button>
+    <a class="cv-btn cv-btn-ghost cv-back" id="coverBackLink" href="index.html#artwork" target="_top">← Maker</a>
+  </div>
+</header>
+<div class="cv-notice"><b>Provisional master: 720 × 1141 px, full-bleed RGB portrait.</b> This matches MYM’s desktop proposals; TOYO has not confirmed final Yoto cover/icon dimensions. Exporting a proof also registers it with the simulated Publish review below on this device.</div>
+<div class="cv-layout">
+  <aside class="cv-left">
+    <section class="cv-panel">
+      <h2>Add to cover</h2>
+      <div class="cv-add-grid">
+        <button type="button" class="cv-add-btn" id="btnAddText"><span> T </span>Text</button>
+        <button type="button" class="cv-add-btn" id="btnAddCircle"><span>●</span>Circle</button>
+        <button type="button" class="cv-add-btn" id="btnAddRect"><span>▭</span>Rectangle</button>
+        <button type="button" class="cv-add-btn" id="btnAddImage"><span>▧</span>Your image</button>
+      </div>
+      <input type="file" id="coverFileInput" class="cv-hidden" accept="image/png,image/jpeg,image/webp">
+    </section>
+    <section class="cv-panel cv-layers-panel">
+      <div class="cv-panel-head"><h2>Layers</h2><small id="layerCount"></small></div>
+      <p class="cv-hint">Top layers draw last. Select a layer, then drag it directly on the cover to move or pan it.</p>
+      <div id="layerList" class="cv-layer-list" role="listbox" aria-label="Cover layers"></div>
+      <div class="cv-layer-tools">
+        <button type="button" class="cv-mini" id="btnLayerUp" title="Move layer up">↑ Up</button>
+        <button type="button" class="cv-mini" id="btnLayerDown" title="Move layer down">↓ Down</button>
+        <button type="button" class="cv-mini" id="btnLayerDup" title="Duplicate layer">⧉ Copy</button>
+        <button type="button" class="cv-mini danger" id="btnLayerDelete" title="Delete selected layer">✕ Delete</button>
+      </div>
+    </section>
+    <section class="cv-panel cv-tips">
+      <h2>Local-only design</h2>
+      <p>Your artwork is decoded, drawn and exported in this browser. Nothing is uploaded. The draft autosaves in local browser storage.</p>
+    </section>
+  </aside>
+  <main class="cv-stage-area">
+    <div class="cv-stage-meta"><span id="selectionHint">No layer selected</span><span>720 × 1141 master · local preview</span></div>
+    <div class="cv-stage-shell"><div class="cv-mat"><canvas id="coverCanvas" width="720" height="1141" tabindex="0" aria-label="Editable portrait cover canvas. Select layers in the list and drag them here."></canvas></div></div>
+    <div class="cv-stage-foot"><span id="coverOpStatus" role="status">Ready. Drag text or shapes to arrange your cover.</span><span>Canvas coordinates: 720 × 1141 px</span></div>
+  </main>
+  <aside class="cv-right">
+    <section class="cv-panel cv-inspector-panel">
+      <h2>Inspector <span id="inspectorKind"></span></h2>
+      <div id="inspector"></div>
+    </section>
+    <section class="cv-panel cv-assets-panel">
+      <div class="cv-panel-head"><h2>Artwork &amp; icon catalogue</h2><span class="cv-sample-badge" id="catalogSourceBadge">LOCAL SAMPLE</span></div>
+      <p class="cv-hint" id="catalogNotice">Loading permitted artwork…</p>
+      <div class="cv-asset-tabs" role="tablist" aria-label="Artwork catalogue type"><button type="button" class="cv-asset-tab active" data-asset-kind="artwork" role="tab" aria-selected="true">Cover art</button><button type="button" class="cv-asset-tab" data-asset-kind="icons" role="tab" aria-selected="false">Icons</button></div>
+      <div id="assetGrid" class="cv-asset-grid"></div>
+    </section>
+  </aside>
+</div>
+<div id="coverToast" class="cv-toast" hidden role="status"></div>
+<dialog id="proofDialog" class="cv-proof-dialog"><div class="cv-proof-head"><div><b id="proofTitle">Cover proof</b><small id="proofInfo"></small></div><button type="button" class="cv-mini" id="btnProofClose" aria-label="Close proof">Close</button></div><div class="cv-proof-image-wrap"><img id="proofImage" alt="Exported cover proof at 720 by 1141 pixels"></div></dialog>
+<script src="config/toyo-host.js"></script>
+<script type="module" src="js/cover.js"></script>
+</body>
+</html>

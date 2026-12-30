@@ -59,6 +59,8 @@ Press **Upgrade N covers**. Progress is saved; you can leave the page and reopen
 - **Download all (ZIP)** contains every finished candidate as `masters/NNN_Title_a.jpg`, plus `manifest.json` and a README.
 - **Retry failed** reruns only the failed cards, keeping finished ones.
 - **Open results in Sheet Studio** replaces the current Sheet Studio project with one full-bleed card per finished cover (using the page/card template from your source project, up to 9 per sheet), so you can Save PDF / JPG or Backup `.mym` normally. It asks before replacing a project with designs.
+- **Open in Cover Art Lab** (batch view) imports the chosen candidate for each finished card as its own Cover Art Lab project, already marked **Chosen for print**, with one "Cover Upgrader original · full-bleed AI cover" treatment. It opens the lab on the **Chosen** filter; newly imported projects sort to the top of the lab board. Importing the same master again returns the existing project (no duplicates).
+- **Send to Cover Art Lab** (staging view) does the same for already-finished 720 × 1141 covers without running AI — for example, drop a saved upgraded `.mym` back into Cover Upgrader and press this. Source images that are not yet 720 × 1141 are refused with a message to press **Upgrade covers** first. This is the path for re-opening a finished `.mym` in Cover Art Lab.
 - **New batch** starts over; the old batch stays in Recent batches. **Delete batch** removes that batch and its files from this PC after a confirmation (not available while it is running).
 
 Nothing is auto-accepted, auto-published, uploaded to Yoto or written into Cover Art Lab. A generated cover is a **new interpretation for personal printing**, not a publisher edition.
@@ -86,6 +88,8 @@ Override the data folder for tests with `COVERUPGRADE_DATA`. Set `GEMINI_API_KEY
 | `GET /api/coverupgrade` | Settings (key only as a boolean), recent batches, engine list |
 | `POST /api/coverupgrade/settings` | Save provider/model/typography/candidates/key (`clearGeminiKey` to remove) |
 | `POST /api/coverupgrade/import-pdf` | Rasterise a Sheet Studio card-sheet PDF at 300 dpi and return its cropped cards as data URLs for staging |
+| `POST /api/coverlab/import-originals` | Bulk Cover Art Lab admission: create one chosen-original project per finished 720 × 1141 data-URL master; idempotent by image hash |
+| `POST /api/coverlab/import-original` | Single-master version of the same Cover Art Lab import |
 | `POST /api/coverupgrade/batches` | Create a batch from `items:[{title,author,note,data,sourceLabel}]` + optional `template` |
 | `GET /api/coverupgrade/batches/<id>` | Batch status, counts, results with local URLs |
 | `POST /api/coverupgrade/batches/<id>/run` | Start/retry (`onlyFailed:true`) with provider/typography/candidates |

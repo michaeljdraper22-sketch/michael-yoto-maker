@@ -1,0 +1,21 @@
+{
+  "notice": "Original synthetic two-chapter demo. Not a real book or narration; tones are generated locally by tests/toyo_audio_fixture.py.",
+  "items": [
+    {
+      "name": "01 - The Lantern Wakes.mp3",
+      "frequencyHz": 261.63,
+      "amplitude": 0.09,
+      "seconds": 8.0,
+      "bytes": 129098,
+      "sha256": "9e22eec6a01764fc89e6e31b33b9d93496e7cb1c05a720a58e171c5772e8ee4a"
+    },
+    {
+      "name": "02 - The Map in the Attic.mp3",
+      "frequencyHz": 329.63,
+      "amplitude": 0.135,
+      "seconds": 7.0,
+      "bytes": 112973,
+      "sha256": "07b9dc9cdb6357a5f120d939bd20d828e32cca84577c07cdb9baf396622c5ba2"
+    }
+  ]
+}

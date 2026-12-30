@@ -626,7 +626,10 @@ def _all_jobs(limit: int | None = None) -> list[dict]:
     rows = []
     for path in directory.glob("*.json"):
         item = _read_json(path)
-        if isinstance(item, dict) and item.get("id"):
+        # Stopped batch jobs can be dismissed without deleting their audit
+        # record or any finished art.  Kept files stay under iconlab/jobs but
+        # no longer appear as resumable work in the studio.
+        if isinstance(item, dict) and item.get("id") and not item.get("dismissedAt"):
             rows.append(item)
     rows.sort(key=lambda j: str(j.get("createdAt") or j.get("created") or ""), reverse=True)
     return rows[:limit] if limit else rows
@@ -1561,7 +1564,13 @@ def latest_import_batch_summary() -> dict | None:
 
 
 def _run_import_batch(batch_id: str) -> None:
-    """Background body: import selected Yoto cards sequentially, then queue."""
+    """Import selected Yoto cards sequentially. Never start model work.
+
+    Adding a book is a local, read-only catalog action.  The old behaviour
+    started one source job per missing chapter immediately after import; that
+    made merely browsing the library consume the local model.  Generation is
+    now always a separate, confirmed action from a chapter's Sources screen.
+    """
     try:
         rec = get_import_batch(batch_id)
     except Exception:
@@ -1599,27 +1608,8 @@ def _run_import_batch(batch_id: str) -> None:
             rec["updatedAt"] = utcnow()
             _write_json(_import_batch_path(batch_id), rec)
 
-        if collections:
-            rec["phase"] = "queueing"
-            rec["currentTitle"] = "Preparing saved-book research and image queue…"
-            rec["updatedAt"] = utcnow()
-            _write_json(_import_batch_path(batch_id), rec)
-            try:
-                # Bulk import creates four reviewed source choices per chapter.
-                # Pixel icons are made later from the user's favourite source;
-                # do not auto-shortlist source A or burn through the ladder in
-                # the background.
-                qres = start_book_queue(collections, remember=True, auto_icons=False)
-                rec.update({
-                    "queueRunId": qres.get("runId") or "",
-                    "queueQueued": int(qres.get("queued") or 0),
-                    "queueNew": int(qres.get("newQueued") or 0),
-                    "queueAlreadyFull": int(qres.get("alreadyFull") or 0),
-                    "queueAutoIcons": bool(qres.get("autoIcons")),
-                    "queueError": "",
-                })
-            except Exception as exc:
-                rec["queueError"] = "%s: %s" % (type(exc).__name__, exc)
+        # Intentionally no automatic queueing here.  The caller must explicitly
+        # choose what to generate after the books are imported.
         rec["status"] = "done"
         rec["phase"] = "done"
         rec["currentTitle"] = ""
@@ -1640,14 +1630,14 @@ def _run_import_batch(batch_id: str) -> None:
 
 
 def start_import_batch(card_ids) -> dict:
-    """Start one persisted background batch that imports + queues Yoto books.
+    """Start one persisted background batch that imports Yoto books locally.
 
     The HTTP request returns immediately.  A single background thread visits
     the chosen cards sequentially (so the Yoto API is never hammered by
-    parallel imports), persists progress after every book, then calls the
-    normal book queue with auto icon options enabled.  Poll the batch by id or
-    via the index's ``importBatch`` summary; a restart marks an unfinished
-    batch interrupted while keeping every book already added.
+    parallel imports) and persists progress after every book.  It never starts
+    a model job or queue.  Poll the batch by id or via the index's
+    ``importBatch`` summary; a restart marks an unfinished batch interrupted
+    while keeping every book already added.
     """
     if not isinstance(card_ids, list) or not card_ids:
         raise IconLabError("Select at least one Yoto book to add to Icon Lab.", 400)
@@ -2004,6 +1994,12 @@ def _summarize(project: dict) -> dict:
     if not thumb_url and (project.get("original") or {}).get("assetId"):
         thumb_url = _asset_url(project["id"], project["original"]["assetId"])
         cover_is_icon = True
+    applies = project.get("applies") or []
+    last_apply = applies[-1] if applies else {}
+    live_applied = bool(last_apply.get("status") == "applied" and not last_apply.get("rolledBackAt"))
+    accepted = project.get("acceptedWinner") or {}
+    winner_chosen = (project.get("winner") or {}).get("candidateId") or ""
+    accepted_current = bool(winner_chosen and accepted.get("candidateId") == winner_chosen)
     return {
         "id": project["id"], "title": project.get("title") or "Untitled",
         "collection": project.get("collection") or "", "origin": project.get("origin") or "",
@@ -2027,6 +2023,11 @@ def _summarize(project: dict) -> dict:
         },
         "acceptedWinnerCandidateId": ((project.get("acceptedWinner") or {}).get("candidateId") or "")
             if (project.get("acceptedWinner") or {}).get("candidateId") == (project.get("winner") or {}).get("candidateId") else "",
+        "acceptedCurrent": accepted_current,
+        "liveApplied": live_applied,
+        "liveAppliedAt": (last_apply.get("appliedAt") or "") if live_applied else "",
+        "liveReuse": (dict(project["liveReuse"]) if project.get("liveReuse")
+                       and not accepted_current else None),
     }
 
 
@@ -2037,7 +2038,8 @@ def list_projects() -> list[dict]:
     rows = []
     for path in _projects_dir().glob("*/project.json"):
         project = _read_json(path)
-        if isinstance(project, dict) and project.get("id"):
+        if (isinstance(project, dict) and project.get("id")
+                and project.get("lifecycle") != "superseded"):
             rows.append(_summarize(project))
     priority = {"matilda-11": 0, "matilda-07": 1, "seuss-16": 2, "seuss-20": 3, "seuss-10": 4, "seuss-01": 5}
     rows.sort(key=lambda r: (priority.get(r["id"], 50), r.get("collection") or "", r.get("title") or "", r["id"]))
@@ -3852,6 +3854,362 @@ def rollback_replacement(pid: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# accepted-winner publication
+# ---------------------------------------------------------------------------
+#
+# Saving a winner is deliberately local.  Publication is a second, explicit
+# action.  A project can be published here only when:
+#   * its current winner is the accepted winner and its PNG hash still matches;
+#   * it was bound to an exact live card + chapter (library.verified); and
+#   * the caller confirms the batch.
+# Every write archives the live card and old icon first and records an ordinary
+# applies/backups entry, so the existing rollback path still works.
+
+
+def _active_apply(project: dict) -> dict | None:
+    applies = project.get("applies") or []
+    last = applies[-1] if applies else None
+    return last if (isinstance(last, dict) and last.get("status") == "applied"
+                    and not last.get("rolledBackAt")) else None
+
+
+def publish_board(summaries: list[dict] | None = None) -> dict:
+    """Compact truth about accepted icons and their real Yoto destinations."""
+    rows = list_projects() if summaries is None else summaries
+    counts = {
+        "total": 0, "onCards": 0, "readyToPublish": 0, "needsLiveCard": 0,
+        "liveReused": 0, "chosenNotAccepted": 0, "needsIcon": 0,
+    }
+    ready_ids: list[str] = []
+    ready_groups: dict[str, dict] = {}
+    needs_card_groups: dict[str, int] = {}
+    no_icon_groups: dict[str, int] = {}
+    for row in rows:
+        counts["total"] += 1
+        col = row.get("collection") or "Other"
+        if row.get("liveApplied"):
+            counts["onCards"] += 1
+        elif row.get("liveReuse"):
+            counts["liveReused"] += 1
+        elif row.get("acceptedCurrent"):
+            if row.get("libraryVerified") and row.get("cardId"):
+                counts["readyToPublish"] += 1
+                ready_ids.append(row["id"])
+                g = ready_groups.setdefault(col, {"collection": col, "count": 0, "cardIds": []})
+                g["count"] += 1
+                if row["cardId"] not in g["cardIds"]:
+                    g["cardIds"].append(row["cardId"])
+            else:
+                counts["needsLiveCard"] += 1
+                needs_card_groups[col] = needs_card_groups.get(col, 0) + 1
+        elif row.get("winnerCandidateId"):
+            counts["chosenNotAccepted"] += 1
+        else:
+            counts["needsIcon"] += 1
+            no_icon_groups[col] = no_icon_groups.get(col, 0) + 1
+    return {
+        "ok": True, "counts": counts,
+        "readyProjectIds": ready_ids,
+        "readyGroups": list(ready_groups.values()),
+        "needsLiveCardGroups": [{"collection": k, "count": v} for k, v in sorted(needs_card_groups.items())],
+        "noIconGroups": [{"collection": k, "count": v} for k, v in sorted(no_icon_groups.items())],
+    }
+
+
+def _accepted_png(project: dict) -> tuple[dict, dict, bytes]:
+    """Return accepted metadata, candidate metadata and verified PNG bytes."""
+    winner = project.get("winner") or {}
+    accepted = project.get("acceptedWinner") or {}
+    cid = str(accepted.get("candidateId") or "")
+    if not cid or cid != str(winner.get("candidateId") or ""):
+        raise IconLabError("The current winner has not been accepted. Save the choice before publishing.", 409)
+    cand = next((c for c in project.get("candidates") or [] if c.get("id") == cid), None)
+    if cand is None:
+        raise IconLabError("The accepted candidate is missing from the project.", 409)
+    if str(accepted.get("sha256") or "") != str(cand.get("sha256") or ""):
+        raise IconLabError("The accepted winner hash no longer matches its candidate. Save the choice again.", 409)
+    cpath = _resolve_inside(_project_dir(project["id"]), cand.get("file") or "")
+    if not cpath.is_file():
+        raise IconLabError("The accepted PNG is missing on disk.", 409)
+    png_bytes = cpath.read_bytes()
+    if _sha(png_bytes) != cand.get("sha256"):
+        raise IconLabError("The accepted PNG changed on disk after it was saved. Nothing was written.", 409)
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(png_bytes)) as im:
+            im.load()
+            if im.format != "PNG" or tuple(im.size) != (16, 16) or im.mode != "RGBA":
+                raise ValueError("expected a 16×16 RGBA PNG, got %s %s %s" % (im.format, im.size, im.mode))
+    except Exception as exc:
+        raise IconLabError("The accepted icon is not a valid 16×16 RGBA PNG: %s" % exc, 409)
+    return accepted, cand, png_bytes
+
+
+def _verify_bound_chapter(project: dict, yotolib) -> tuple[dict, str, dict]:
+    """Read the live card and verify the saved binding still names this chapter."""
+    lib = project.get("library") or {}
+    card_id = str(lib.get("cardId") or "")
+    chapter_key = str(lib.get("chapterKey") or "")
+    if not lib.get("verified") or not card_id or not chapter_key:
+        raise IconLabError("This icon has no verified Yoto card and chapter yet. Nothing was written.", 409)
+    raw = yotolib._raw_card(card_id)
+    chapter = _chapter_by_key(raw, chapter_key)
+    if chapter is None:
+        raise IconLabError("The bound chapter %s no longer exists on card %s. Nothing was written." % (chapter_key, card_id), 409)
+    expected = _norm_title(lib.get("chapterTitle") or project.get("title") or "")
+    actual = _norm_title(chapter.get("title") or "")
+    if not expected or actual != expected:
+        raise IconLabError("The live chapter title no longer matches the verified binding for “%s”. Nothing was written."
+                           % (project.get("title") or project["id"]), 409)
+    return raw, str(chapter.get("title") or ""), chapter
+
+
+def _record_existing_live_match(project: dict, after_ref: str, source: str = "live-verification") -> dict:
+    """Record an accepted icon that was already live before this reconciliation.
+
+    No upload/write happens here.  These records intentionally have no local
+    backup and the UI does not offer rollback for them.  They make the lab
+    honest about what is already on the card instead of showing "not applied"
+    for a byte-identical live icon.
+    """
+    accepted = project["acceptedWinner"]
+    lib = project["library"]
+    now = utcnow()
+    rec = {
+        "id": "verify-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3)),
+        "status": "applied", "appliedAt": now, "appliedBy": "Existing live icon verified",
+        "source": source, "verifiedAt": now, "candidateId": accepted["candidateId"],
+        "candidateSha256": accepted["sha256"], "cardId": lib["cardId"], "chapterKey": lib["chapterKey"],
+        "title": project.get("title"), "backupId": "", "beforeIconRef": "",
+        "afterIconRef": after_ref, "approval": None, "rolledBackAt": None,
+        "note": "Read back from the live card. Already byte-identical to the accepted PNG; no write was made during verification.",
+    }
+    project.setdefault("applies", []).append(rec)
+    project["apply"] = rec
+    _event(project, "existing-live-icon-verified", candidateId=rec["candidateId"],
+           cardId=rec["cardId"], chapterKey=rec["chapterKey"], sha256=rec["candidateSha256"],
+           source=source)
+    project["state"] = _derive_state(project)
+    project["updatedAt"] = now
+    return rec
+
+
+def verify_live_publications() -> dict:
+    """Read-only reconciliation: mark bound accepted icons already live.
+
+    This never uploads or writes a Yoto card.  It only fetches live icon bytes
+    and records exact SHA-256 matches on the matching bound project.
+    """
+    from . import yotolib
+    checked = already = 0
+    errors: list[dict] = []
+    raw_cache: dict[str, tuple[dict, dict]] = {}
+    for summary in list_projects():
+        pid = summary["id"]
+        if summary.get("liveApplied") or not summary.get("acceptedCurrent") or not summary.get("libraryVerified"):
+            continue
+        project = _load_project(pid)
+        if _active_apply(project):
+            continue
+        try:
+            accepted, _cand, _png = _accepted_png(project)
+            lib = project.get("library") or {}
+            card_id = lib["cardId"]
+            if card_id not in raw_cache:
+                raw_cache[card_id] = (yotolib._raw_card(card_id), {})
+            raw, sha_cache = raw_cache[card_id]
+            chapter = _chapter_by_key(raw, lib["chapterKey"])
+            if chapter is None:
+                raise IconLabError("Bound chapter is missing on the live card.")
+            expected_title = _norm_title(lib.get("chapterTitle") or project.get("title") or "")
+            if _norm_title(chapter.get("title") or "") != expected_title:
+                raise IconLabError("Live chapter title no longer matches the verified binding.")
+            ref = _chapter_icon_ref(chapter)
+            checked += 1
+            if not ref:
+                continue
+            media = yotolib._icon_id(ref)
+            if media not in sha_cache:
+                sha_cache[media] = _sha(yotolib.icon_bytes(media))
+            if sha_cache[media] != accepted["sha256"]:
+                continue
+            with _project_lock(pid):
+                fresh = _load_project(pid)
+                if _active_apply(fresh):
+                    continue
+                _record_existing_live_match(fresh, ref, "live-verification")
+                _write_json(_project_path(pid), fresh)
+                already += 1
+        except Exception as exc:  # one unreadable card must not hide the others
+            errors.append({"projectId": pid, "error": "%s: %s" % (type(exc).__name__, exc)})
+    return {"ok": not errors, "checked": checked, "verifiedAlreadyLive": already,
+            "errors": errors, "publish": publish_board()}
+
+
+def publish_accepted_winners(project_ids: list[str] | None, *, confirm: bool = False) -> dict:
+    """Publish confirmed, accepted winners to their already-bound Yoto cards.
+
+    Each project is independent.  A failure is returned with its project id;
+    successful siblings remain applied and the failed project can be retried.
+    """
+    if confirm is not True:
+        raise IconLabError("Confirmation is required. Nothing was written to Yoto.", 400)
+    from . import yotolib
+    rows = list_projects()
+    by_id = {r["id"]: r for r in rows}
+    if project_ids is None:
+        ids = [r["id"] for r in rows if r.get("liveApplied") is False
+               and r.get("acceptedCurrent") and r.get("libraryVerified") and r.get("cardId")]
+    else:
+        if not isinstance(project_ids, list) or any(not isinstance(x, str) for x in project_ids):
+            raise IconLabError("projectIds must be a list of project ids.", 400)
+        ids = list(dict.fromkeys(project_ids))
+        unknown = [x for x in ids if x not in by_id]
+        if unknown:
+            raise IconLabError("Project not found: %s" % unknown[0], 404)
+    applied: list[dict] = []
+    skipped: list[dict] = []
+    errors: list[dict] = []
+    for pid in ids:
+        row = by_id.get(pid, {})
+        if row.get("liveApplied"):
+            skipped.append({"projectId": pid, "reason": "already applied"})
+            continue
+        try:
+            with _project_lock(pid):
+                project = _load_project(pid)
+                if _active_apply(project):
+                    skipped.append({"projectId": pid, "reason": "already applied"})
+                    continue
+                accepted, cand, png_bytes = _accepted_png(project)
+                _check, _chapter_title, chapter = _verify_bound_chapter(project, yotolib)
+                card_id = project["library"]["cardId"]
+                chapter_key = project["library"]["chapterKey"]
+                old_ref = _chapter_icon_ref(chapter)
+                old_bytes = None
+                if old_ref:
+                    try:
+                        old_bytes = yotolib.icon_bytes(yotolib._icon_id(old_ref))
+                    except Exception as exc:
+                        raise IconLabError("Could not archive the live icon before replacing it: %s. Nothing was written." % exc, 502)
+                    if _sha(old_bytes) == accepted["sha256"]:
+                        _record_existing_live_match(project, old_ref, "live-verification-during-publish")
+                        _write_json(_project_path(pid), project)
+                        skipped.append({"projectId": pid, "reason": "already live; verified and recorded"})
+                        continue
+                raw_before = yotolib._raw_card(card_id)
+                # Re-read the raw card for the archived copy, then keep the
+                # already-validated chapter object for its exact old display.
+                chapter = _chapter_by_key(raw_before, chapter_key) or chapter
+                old_ref = _chapter_icon_ref(chapter) or old_ref
+                if old_ref and old_bytes is None:
+                    old_bytes = yotolib.icon_bytes(yotolib._icon_id(old_ref))
+                now = utcnow()
+                backup_id = "backup-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))
+                backup_dir = _project_dir(pid) / "backups" / backup_id
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                (backup_dir / "card-before.json").write_text(
+                    json.dumps(raw_before, ensure_ascii=False, indent=1), encoding="utf-8")
+                backup = {
+                    "id": backup_id, "createdAt": now, "cardId": card_id, "chapterKey": chapter_key,
+                    "chapterTitle": chapter.get("title") or "",
+                    "oldIconRef": old_ref, "oldIconFile": "", "oldIconSha256": "",
+                    "rawCardFile": "backups/%s/card-before.json" % backup_id,
+                    "oldDisplay": _old_display_backup(chapter),
+                    "rawCardSha256": _file_sha(backup_dir / "card-before.json"),
+                    "source": "accepted-winner batch publication",
+                }
+                if old_bytes is not None:
+                    old_path = backup_dir / "original-icon.png"
+                    old_path.write_bytes(old_bytes)
+                    backup.update({"oldIconFile": "backups/%s/original-icon.png" % backup_id,
+                                   "oldIconSha256": _sha(old_bytes), "oldIconBytes": len(old_bytes)})
+                    project["assets"]["backup-" + backup_id] = {"file": backup["oldIconFile"], "mime": "image/png"}
+                project.setdefault("backups", []).append(backup)
+                _event(project, "original-backed-up", backupId=backup_id, oldIconRef=old_ref,
+                       oldIconSha256=backup["oldIconSha256"], sha256=accepted["sha256"],
+                       source="accepted-winner batch publication")
+                _write_json(_project_path(pid), project)
+                try:
+                    result = yotolib.set_icon(card_id, chapter_key, png_bytes)
+                except Exception as exc:
+                    _event(project, "replacement-apply-failed", error=str(exc), backupId=backup_id,
+                           note="Backup retained. Nothing was applied; safe to retry.")
+                    project["updatedAt"] = utcnow()
+                    _write_json(_project_path(pid), project)
+                    raise IconLabError("Yoto did not accept the replacement: %s. The original backup was kept." % exc, 502)
+                after_ref = old_ref
+                for ch in result.get("chapters") or []:
+                    if ch.get("key") == chapter_key and ch.get("icon"):
+                        after_ref = ch["icon"]
+                approval = {
+                    "approvedAt": now, "approvedBy": "local user (confirmed batch publication)",
+                    "candidateId": accepted["candidateId"], "candidateSha256": accepted["sha256"],
+                    "cardId": card_id, "chapterKey": chapter_key, "title": project.get("title") or "",
+                    "confirmations": {"explicitBatchConfirmation": True},
+                    "priorAuthorization": {"kind": "user_requested_publish_accepted"},
+                }
+                rec = {
+                    "id": "apply-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3)),
+                    "status": "applied", "appliedAt": utcnow(), "appliedBy": "local user",
+                    "source": "accepted-winner batch publication", "candidateId": cand["id"],
+                    "candidateSha256": accepted["sha256"], "cardId": card_id,
+                    "chapterKey": chapter_key, "title": project.get("title"),
+                    "backupId": backup_id, "beforeIconRef": old_ref, "afterIconRef": after_ref,
+                    "approval": approval, "rolledBackAt": None,
+                }
+                project.setdefault("applies", []).append(rec)
+                project["apply"] = rec
+                project.setdefault("approvalHistory", []).append(
+                    dict(approval, consumedAt=rec["appliedAt"], consumedByApplyId=rec["id"]))
+                project["approval"] = None
+                _event(project, "replacement-applied", applyId=rec["id"], candidateId=cand["id"],
+                       cardId=card_id, chapterKey=chapter_key, backupId=backup_id,
+                       sha256=accepted["sha256"], source="accepted-winner batch publication")
+                project["state"] = _derive_state(project)
+                project["updatedAt"] = utcnow()
+                _write_json(_project_path(pid), project)
+                applied.append({"projectId": pid, "cardId": card_id, "chapterKey": chapter_key,
+                                "candidateId": cand["id"], "sha256": accepted["sha256"], "backupId": backup_id})
+        except Exception as exc:
+            errors.append({"projectId": pid, "error": str(exc)})
+    # Drop stale raw-card cache; subsequent reads must see what Yoto accepted.
+    try:
+        yotolib._invalid()
+    except Exception:
+        pass
+    return {"ok": not errors, "appliedCount": len(applied), "skippedCount": len(skipped),
+            "applied": applied, "skipped": skipped, "errors": errors, "publish": publish_board()}
+
+
+def dismiss_stopped_queue_jobs() -> dict:
+    """Hide stopped book-queue jobs and reset saved selection.
+
+    Only inactive jobs with a queueRunId are dismissed.  Manual jobs, running
+    work and every finished artifact are left untouched.  Files stay on disk
+    as audit history under iconlab/jobs; _all_jobs ignores dismissed records.
+    """
+    now = utcnow()
+    dismissed = 0
+    for job in _all_jobs():
+        if (job.get("queueRunId") and job.get("status") in ("canceled", "interrupted", "error")
+                and not job.get("dismissedAt")):
+            job["dismissedAt"] = now
+            job["dismissedReason"] = "Stopped batch removed from the active Icon Studio"
+            job["resumable"] = False
+            job["updatedAt"] = now
+            _write_json(_job_path(job["id"]), job)
+            dismissed += 1
+    with _file_lock(data_root()):
+        q = _queue_load()
+        q["selected"] = []
+        q["expanded"] = {}
+        q["lastRun"] = None
+        q = _queue_save(q)
+    return {"ok": True, "dismissed": dismissed, "queue": _queue_context()}
+
+
+# ---------------------------------------------------------------------------
 # HTTP-agnostic API dispatch (server.py adapts its Handler to this)
 # ---------------------------------------------------------------------------
 
@@ -3880,9 +4238,11 @@ def dispatch(method: str, path: str, query: dict | None = None, body: Any = None
     if path == "/api/iconlab" and method == "GET":
         _archive_projects()
         from . import iconlab_context
+        rows = list_projects()
         return {
-            "ok": True, "projects": list_projects(), "books": book_catalog(), "engine": engine_status(),
+            "ok": True, "projects": rows, "books": book_catalog(), "engine": engine_status(),
             "queue": _queue_context(), "research": iconlab_context.capabilities(),
+            "publish": publish_board(rows),
             "importBatch": latest_import_batch_summary(),
             "features": {"batchImport": True, "autoIconOptions": True,
                          "minimaxH3Image": _preferred_image_engine() == MINIMAX_IMAGE_ENGINE},
@@ -3911,6 +4271,15 @@ def dispatch(method: str, path: str, query: dict | None = None, body: Any = None
                                 auto_icons=payload.get("autoIcons") is True)
     if path == "/api/iconlab/queue/pause" and method == "POST":
         return pause_book_queue()
+    if path == "/api/iconlab/queue/clear-stopped" and method == "POST":
+        return dismiss_stopped_queue_jobs()
+    if path == "/api/iconlab/publish" and method == "GET":
+        return publish_board()
+    if path == "/api/iconlab/publish/verify" and method == "POST":
+        return verify_live_publications()
+    if path == "/api/iconlab/publish/apply" and method == "POST":
+        payload = _pdict(body)
+        return publish_accepted_winners(payload.get("projectIds"), confirm=payload.get("confirm") is True)
     if path == "/api/iconlab/intelligence" and method == "GET":
         from . import iconlab_context
         return {"ok": True, "research": iconlab_context.capabilities()}

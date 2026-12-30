@@ -26,7 +26,7 @@ from pathlib import Path
 
 import requests
 
-from . import art, audio, config, debrid, sources, stremio_source, youtube, yoto
+from . import art, audio, config, debrid, lantern_export, sources, stremio_source, youtube, yoto
 from . import epic as epic_client
 from .util import human_size, safe_filename, slugify
 
@@ -244,6 +244,128 @@ def public_job(job: dict) -> dict:
     if job.get("cover"):
         view["coverUrl"] = f"/api/job/{job['id']}/cover.jpg?v={int(job.get('coverStamp') or 0)}"
     return view
+
+
+# --------------------------------------------------------------------------
+# Lantern archive export (stable local ids; never used for Yoto publishing)
+# --------------------------------------------------------------------------
+
+def _lantern_block(job: dict) -> dict:
+    block = job.get("lantern")
+    if not isinstance(block, dict):
+        block = {}
+        job["lantern"] = block
+    if not isinstance(block.get("ids"), dict):
+        block["ids"] = {}
+    return block
+
+
+def _lantern_card(job: dict, card_index: int) -> dict:
+    for card in job.get("cards") or []:
+        if int(card.get("index") or 0) == int(card_index):
+            return card
+    raise KeyError(card_index)
+
+
+def _used_lantern_ids() -> set[str]:
+    used: set[str] = set()
+    for item in _jobs.values():
+        for value in ((item.get("lantern") or {}).get("ids") or {}).values():
+            if value:
+                used.add(str(value))
+        for card in item.get("cards") or []:
+            if card.get("cardId"):
+                used.add(str(card["cardId"]))
+    return used
+
+
+def lantern_card_id(job_id: str, card_index: int = 1, requested_id: str | None = None) -> str:
+    """Return the stable archive id for a card.
+
+    Published cards keep their real five-character Yoto card id. An unpublished
+    card receives a persistent ``mym`` + five-character local id. ``requested_id``
+    is an explicit override for an unpublished card; it is validated and stored.
+    The local id is deliberately kept out of ``card["cardId"]`` so publishing
+    does not mistake the card for an existing Yoto card.
+    """
+    job = get(job_id)
+    card = _lantern_card(job, card_index)
+    actual = str(card.get("cardId") or "").strip()
+    requested = str(requested_id).strip() if requested_id is not None else ""
+    if requested:
+        requested = lantern_export.normalize_card_id(requested)
+        if actual and requested != actual:
+            raise ValueError("This card is already published under Yoto card id %s." % actual)
+        if not actual:
+            with _lock:
+                block = _lantern_block(job)
+                current = str(block["ids"].get(str(int(card_index))) or "")
+                if requested != current and requested in _used_lantern_ids():
+                    raise ValueError("cardId %s is already assigned to another card." % requested)
+                block["ids"][str(int(card_index))] = requested
+                _save(job)
+            return requested
+    if actual:
+        return actual
+    with _lock:
+        block = _lantern_block(job)
+        existing = str(block["ids"].get(str(int(card_index))) or "").strip()
+        if existing:
+            return existing
+        new_id = lantern_export.generate_local_card_id(_used_lantern_ids())
+        block["ids"][str(int(card_index))] = new_id
+        _save(job)
+        return new_id
+
+
+def lantern_category(job_id: str, category: str | None = None) -> str:
+    """Return the job's archive category, optionally validating/persisting it."""
+    job = get(job_id)
+    block = _lantern_block(job)
+    if category is None:
+        return lantern_export.normalize_category(block.get("category"))
+    chosen = lantern_export.normalize_category(category)
+    with _lock:
+        if block.get("category") != chosen:
+            block["category"] = chosen
+            _save(job)
+    return chosen
+
+
+def lantern_card_meta(job: dict, card: dict) -> dict:
+    card_index = int(card.get("index") or 1)
+    job_id = str(job["id"])
+    card_id = lantern_card_id(job_id, card_index)
+    category = lantern_category(job_id)
+    tracks = list(card.get("tracks") or [])
+    return {
+        "jobId": job_id,
+        "cardIndex": card_index,
+        "cardId": card_id,
+        "title": lantern_export.card_title(job, card),
+        "author": str(job.get("author") or ""),
+        "category": category,
+        "trackCount": len(tracks),
+        "duration": int(round(sum(float(t.get("duration") or 0) for t in tracks))),
+        "bytes": sum(int(t.get("size") or 0) for t in tracks),
+        "published": bool(card.get("cardId")),
+        "localId": not bool(card.get("cardId")),
+        "archiveUrl": f"/api/lantern/cards/{urllib.parse.quote(job_id)}/{card_index}/archive.7z",
+    }
+
+
+def lantern_list() -> list[dict]:
+    """List every prepared card that can be exported, assigning ids once."""
+    rows: list[dict] = []
+    for job in list_jobs():
+        for card in job.get("cards") or []:
+            if not card.get("tracks"):
+                continue
+            try:
+                rows.append(lantern_card_meta(job, card))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return rows
 
 
 # --------------------------------------------------------------------------

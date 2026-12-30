@@ -18,6 +18,13 @@
     local: 'My files', compile: 'Compilation', recording: 'Recording',
   };
 
+  const LANTERN_CATEGORIES = [
+    ['stories', 'Stories'],
+    ['activities', 'Activities'],
+    ['sfx', 'Sound effects'],
+    ['music', 'Music'],
+  ];
+
   const S = {
     query: '',
     filter: 'all',
@@ -26,6 +33,8 @@
     tab: 'details',
     saving: false,
     lastStatus: '',
+    lanternJob: null,
+    lanternCategory: '',
   };
 
   function jobs() {
@@ -300,6 +309,18 @@
     </div>`;
   }
 
+  function lanternCategory(job) {
+    if (S.lanternJob === job.id && S.lanternCategory) return S.lanternCategory;
+    const saved = job.lantern && job.lantern.category;
+    return LANTERN_CATEGORIES.some(([key]) => key === saved) ? saved : 'stories';
+  }
+
+  function lanternCardTitle(job, card) {
+    const count = (job.cards || []).length;
+    const base = job.title || 'Untitled card';
+    return count > 1 ? `${base} — Card ${card.index} of ${count}` : base;
+  }
+
   function filesTab(job) {
     const root = (Shell().state.config && Shell().state.config.jobsRoot) || '';
     const audioRows = (job.tracks || []).map((t) => `
@@ -308,6 +329,33 @@
           <div class="r-sub">${Shell().fmtBytes(t.size)} · ${Shell().fmtDur(t.duration)}</div></div>
         <a class="btn tiny" href="/api/job/${encodeURIComponent(job.id)}/track/${t.number}" download>Download</a>
       </div>`).join('');
+    const cards = job.cards || [];
+    const selectedCategory = lanternCategory(job);
+    const categoryOptions = LANTERN_CATEGORIES.map(([value, label]) =>
+      `<option value="${value}"${value === selectedCategory ? ' selected' : ''}>${esc(label)}</option>`).join('');
+    const lanternRows = cards.map((card) => `
+      <div class="row" style="grid-template-columns:minmax(0,1fr) auto">
+        <div class="r-main"><div class="r-title">${esc(lanternCardTitle(job, card))}</div>
+          <div class="r-sub">${(card.tracks || []).length} track${(card.tracks || []).length === 1 ? '' : 's'} · Yackorder layout</div></div>
+        <a class="btn small" data-lantern-download data-lantern-card="${card.index}"
+          href="/api/lantern/cards/${encodeURIComponent(job.id)}/${card.index}/archive.7z?category=${encodeURIComponent(selectedCategory)}"
+          download>Download .7z</a>
+      </div>`).join('');
+    const lanternPanel = cards.length ? `<div class="panel" style="margin-top:16px">
+      <div class="panel-head"><h2>Share with Lantern</h2><span class="muted" style="font-size:10.5px">7z archive</span></div>
+      <div class="panel-body">
+        <p class="muted" style="margin:0 0 12px;line-height:1.6;font-size:12px">
+          Packages this prepared card in the Yackorder archive layout Lantern already imports:
+          audio, cover, 16×16 icons, <code>playlist.json</code>, a checksum manifest and mapping files.
+          Each card is exported as its own archive. Published cards keep their Yoto ID; local cards get a stable <code>mym</code> ID.
+        </p>
+        <div class="field" style="max-width:260px;margin-bottom:12px">
+          <label for="lanternCategory">Archive category</label>
+          <select id="lanternCategory" style="height:34px;border:1px solid var(--line);border-radius:8px;background:#12161d;color:var(--text);padding:0 9px;font:inherit;font-size:12px">${categoryOptions}</select>
+        </div>
+        <div class="rows">${lanternRows}</div>
+      </div>
+    </div>` : '';
     return `<div class="panel">
       <div class="panel-head"><h2>Files</h2></div>
       <div class="panel-body">
@@ -325,7 +373,7 @@
     ${audioRows ? `<div class="panel" style="margin-top:16px">
       <div class="panel-head"><h2>Prepared audio</h2><span class="muted" style="font-size:10.5px">${(job.tracks || []).length} files</span></div>
       <div class="panel-body flush">${audioRows}</div>
-    </div>` : ''}`;
+    </div>` : ''}${lanternPanel}`;
   }
 
   function sideBox(job) {
@@ -445,6 +493,10 @@
       Shell().state.options.filter = null;
     }
     if (id) {
+      if (S.detailId !== decodeURIComponent(id)) {
+        S.lanternJob = null;
+        S.lanternCategory = '';
+      }
       S.detailId = decodeURIComponent(id);
       S.tab = 'details';
       S.job = jobById(S.detailId);
@@ -643,6 +695,19 @@
   }
 
   function onChange(event) {
+    if (event.target.id === 'lanternCategory') {
+      if (!S.job) return;
+      const category = LANTERN_CATEGORIES.some(([key]) => key === event.target.value)
+        ? event.target.value : 'stories';
+      S.lanternJob = S.job.id;
+      S.lanternCategory = category;
+      const box = $('#viewCards');
+      if (box) box.querySelectorAll('[data-lantern-download]').forEach((link) => {
+        link.href = `/api/lantern/cards/${encodeURIComponent(S.job.id)}/${link.dataset.lanternCard}`
+          + `/archive.7z?category=${encodeURIComponent(category)}`;
+      });
+      return;
+    }
     if (event.target.id === 'cardsQuery') {
       S.query = event.target.value;
       const pos = event.target.selectionStart;

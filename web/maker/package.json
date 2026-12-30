@@ -1,0 +1,6 @@
+{
+  "name": "toyo-maker-browser-proof",
+  "private": true,
+  "type": "module",
+  "description": "Static browser-only Maker workspace. No install step is needed to serve it; this file only marks the JavaScript as ES modules for Node-based tests."
+}

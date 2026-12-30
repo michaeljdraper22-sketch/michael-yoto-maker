@@ -493,6 +493,84 @@
     });
   }
 
+  /* ------------------------------------------- Cover Art Lab admission */
+  async function importItemsToCoverLab(items, context) {
+    const usable = (items || []).filter((x) => x && x.data && String(x.data).startsWith('data:image/'));
+    if (!usable.length) throw new Error('There are no finished cover images to send.');
+    const n = usable.length;
+    const payload = {
+      items: usable.map((x, i) => ({
+        title: String(x.title || '').trim() || ('Upgraded cover ' + (i + 1)),
+        author: String(x.author || '').trim(),
+        data: x.data,
+        order: -1000 - (n - 1 - i),
+        cardId: 'upgraded-cover',
+        pilotGroup: 'coverupgrade',
+        note: 'Imported from Cover Upgrader' + (context ? ' · ' + context : '') + '. Finished 720 × 1141 master made from the owner’s chosen images.',
+        label: 'Cover Upgrader original · full-bleed AI cover',
+        engine: 'Qwen-Image-Edit 2511 (local) · Cover Upgrader',
+        selectionNote: 'Chosen as a finished full-bleed print master in the Cover Upgrader pass.',
+      })),
+    };
+    const res = await api('/api/coverlab/import-originals', { method: 'POST', body: JSON.stringify(payload) });
+    if (!res.projects || !res.projects.length) {
+      throw new Error((res.errors && res.errors[0] && res.errors[0].error) || 'Cover Art Lab did not accept the import.');
+    }
+    if (res.errors && res.errors.length) YM.toast(res.errors[0].error || 'One cover could not be imported.', 'err', 4500);
+    const projects = res.projects;
+    if (projects.length === 1) {
+      YM.Shell.go('coverlab', projects[0].id);
+      YM.toast('Opened in Cover Art Lab as a chosen print master.', 'good', 3600);
+    } else {
+      YM.Shell.go('coverlab');
+      setTimeout(() => {
+        try { if (YM.CoverLab && YM.CoverLab.openChosen) YM.CoverLab.openChosen(); } catch (e) { /* board is still usable */ }
+      }, 120);
+      YM.toast(projects.length + ' covers imported into Cover Art Lab · showing Chosen', 'good', 4200);
+    }
+    return projects;
+  }
+
+  async function sendStagedToCoverLab() {
+    if (!S.sources.length) { S.error = 'There are no finished covers staged.'; render(); return; }
+    S.error = ''; S.notice = '';
+    try {
+      S.busy = 'Checking your finished covers…'; render();
+      const notMaster = [];
+      for (let i = 0; i < S.sources.length; i++) {
+        const im = await YM.ensureImage(S.sources[i].data);
+        const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+        if (w !== 720 || h !== 1141) notMaster.push(i + 1);
+      }
+      if (notMaster.length) throw new Error('These are source images, not finished 720 × 1141 masters. Press Upgrade covers first, then use Open in Cover Art Lab on the results — or drop the finished .mym here.');
+      S.busy = 'Registering finished covers in Cover Art Lab…'; render();
+      await importItemsToCoverLab(S.sources.map((x) => ({ title: x.title, author: x.author, data: x.data, sourceLabel: x.sourceLabel })), 'staged finished covers');
+    } catch (err) {
+      S.busy = ''; S.error = err.message || String(err); render(); YM.toast(S.error, 'err', 4800);
+    }
+  }
+
+  async function openInCoverLab() {
+    if (!S.batch) return;
+    const items = (S.batch.items || []).filter((it) => it.results && it.results.length);
+    if (!items.length) { S.error = 'No finished covers yet.'; render(); return; }
+    S.error = ''; S.notice = '';
+    try {
+      S.busy = 'Sending chosen covers to Cover Art Lab…'; render();
+      const payload = [];
+      for (const it of items) {
+        const rid = S.picks[it.index] || (it.results[0] && it.results[0].id) || 'a';
+        const r = it.results.find((x) => x.id === rid) || it.results[0];
+        const resp = await fetch(r.url + '?t=' + Date.now());
+        if (!resp.ok) throw new Error('Could not fetch an upgraded cover.');
+        payload.push({ title: it.title, author: it.author, data: await blobToDataURL(await resp.blob()) });
+      }
+      await importItemsToCoverLab(payload, 'Batch: ' + (S.batch.name || S.batch.id));
+    } catch (err) {
+      S.busy = ''; S.error = err.message || String(err); render(); YM.toast(S.error, 'err', 4800);
+    }
+  }
+
   /* --------------------------------------------------------------- render */
   function render() {
     const box = root(); if (!box) return;
@@ -580,7 +658,7 @@
       + '<label class="cu-field"><span>Author</span><input data-cu-field="author" data-i="' + i + '" value="' + esc(x.author || '') + '" placeholder="Author (optional)" spellcheck="true"></label>'
       + '<label class="cu-field"><span>Art direction <em style="font-style:normal;text-transform:none;letter-spacing:0;font-weight:500;color:#778293">(optional)</em></span><input data-cu-field="note" data-i="' + i + '" value="' + esc(x.note || '') + '" placeholder="Blank = stay faithful · or e.g. reimagine as a richly painted storybook scene"></label>'
       + '<div class="cu-from"><span>' + esc(x.sourceLabel || 'Dropped image') + '</span></div><div class="cu-itemtools"><button type="button" class="cu-remove" data-cu="remove" data-i="' + i + '">Remove</button></div></div></article>').join('') + '</div>';
-    h += '<div class="cu-actions cu-actions--end" style="margin-top:16px"><span class="cu-note cu-grow">Engine: <b>' + esc(engineSummary()) + '</b> · Typography: <b>' + esc(typographySummary()) + '</b> · ' + esc(String((S.settings || {}).candidates || 1)) + ' candidate' + (Number((S.settings || {}).candidates || 1) > 1 ? 's' : '') + ' each</span><button type="button" class="cv-btn cv-btn--amber cu-primary" data-cu="run">Upgrade ' + n + ' cover' + (n === 1 ? '' : 's') + '</button></div>';
+    h += '<div class="cu-actions cu-actions--end" style="margin-top:16px"><span class="cu-note cu-grow">Engine: <b>' + esc(engineSummary()) + '</b> · Typography: <b>' + esc(typographySummary()) + '</b> · ' + esc(String((S.settings || {}).candidates || 1)) + ' candidate' + (Number((S.settings || {}).candidates || 1) > 1 ? 's' : '') + ' each</span><button type="button" class="cv-btn cu-smallbtn" data-cu="tocoverlab" title="Already have finished 720 × 1141 covers (for example, a saved upgraded .mym)? Register them in Cover Art Lab as chosen print masters — no AI run.">Send to Cover Art Lab</button><button type="button" class="cv-btn cv-btn--amber cu-primary" data-cu="run">Upgrade ' + n + ' cover' + (n === 1 ? '' : 's') + '</button></div>';
     return h;
   }
   function batchRowHTML(b) {
@@ -607,6 +685,7 @@
     h += '<div class="cu-actions" style="margin-bottom:12px"><button type="button" class="cv-btn cu-smallbtn" data-cu="new">← New batch</button><span class="cu-grow"></span>'
       + (errs ? '<button type="button" class="cv-btn cu-smallbtn" data-cu="retry"' + (running ? ' disabled' : '') + '>Retry failed</button>' : '')
       + '<button type="button" class="cv-btn cu-smallbtn" data-cu="export"' + ((c.candidates || 0) ? '' : ' disabled') + '>Download all (ZIP)</button>'
+      + '<button type="button" class="cv-btn cu-smallbtn" data-cu="coverlab"' + (done ? '' : ' disabled') + ' title="Import the chosen candidate for each finished card into Cover Art Lab as a chosen print master">Open in Cover Art Lab</button>'
       + '<button type="button" class="cv-btn cv-btn--amber cu-smallbtn" data-cu="studio"' + (done ? '' : ' disabled') + '>Open results in Sheet Studio</button>'
       + '<button type="button" class="cv-btn cu-smallbtn" data-cu="delete" title="Remove this batch and its files from this PC">Delete batch</button></div>';
     h += '<div class="cu-batchbar"><div class="cu-bt"><h2>' + esc(b.name || b.id) + '</h2><small>' + esc(b.provider === 'gemini' ? 'Gemini · ' + modelLabel(b.model || ((S.settings || {}).geminiModel || 'gemini-3.1-flash-image')) : (b.provider === 'local' ? 'Local Qwen-Image-Edit' : 'Engine')) + ' · ' + esc(b.typography === 'friend' ? 'model lettering (friend prompt)' : (b.typography === 'hybrid' ? 'textless art + typesetting' : '')) + ' · ' + (b.candidates || 1) + ' candidate' + ((b.candidates || 1) > 1 ? 's' : '') + ' per image · 720 × 1141</small><div class="cu-progress"><i style="width:' + pct + '%"></i></div>' + status + '</div></div>';
@@ -645,6 +724,7 @@
     const act = el.dataset.cu;
     if (act === 'save-engine') { try { await saveEngine(false); } catch (err) { S.error = err.message || String(err); render(); YM.toast(S.error, 'err'); } return; }
     if (act === 'run') { el.disabled = true; await createAndRun(); return; }
+    if (act === 'tocoverlab') { el.disabled = true; await sendStagedToCoverLab(); return; }
     if (act === 'clear') { if (confirm('Clear all staged images?')) { S.sources = []; S.template = null; S.error = ''; S.notice = ''; render(); } return; }
     if (act === 'reimagine') {
       const note = 'Reimagine as a richly painted storybook scene with a rich sense of place and atmosphere, keeping the main character, costume and props recognisable.';
@@ -660,6 +740,7 @@
     if (act === 'retry') { el.disabled = true; await retryFailed(); return; }
     if (act === 'export') { el.disabled = true; await exportZip(); return; }
     if (act === 'studio') { el.disabled = true; await openInStudio(); return; }
+    if (act === 'coverlab') { el.disabled = true; await openInCoverLab(); return; }
     if (act === 'delete') {
       if (!confirm('Delete this batch and its finished covers from this PC? This cannot be undone.')) return;
       try {

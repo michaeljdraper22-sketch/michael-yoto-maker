@@ -197,9 +197,9 @@ Clicking an icon tile sends it to **Final**. Final shows:
 - the exact chapter/card identity;
 - a short status for the stage and palette used.
 
-At this point you have chosen a local winner. Open **Winners** and press
-**Accept chosen** to save the chosen icons in the local Winners tray. A saved
-winner survives reloads and is grouped by book. This is **not** a Yoto write.
+At this point you have chosen a local winner. Open **Saved choices** and press
+**Save choices** to keep the chosen icons in the local tray. A saved choice
+survives reloads and is grouped by book. This is **not** a Yoto write.
 
 Changing a winner preserves the old one in history and clears only that
 project's current acceptance; accept again after you are satisfied.
@@ -207,11 +207,33 @@ project's current acceptance; accept again after you are satisfied.
 If you do not want to use the result, choose **Keep original** or simply leave
 the project without approving a replacement.
 
-> **Publishing is separate and explicit.** **Replace on Yoto… → Approve → Apply**
-> is the only path that writes a real card icon. It previews the exact card
-> and requires confirmation. The app backs up the old icon before applying and
-> offers **Restore original** (rollback). Normal curation, accepting winners,
-> or exporting a handoff never publishes anything by itself.
+> **Publishing is separate and explicit.** The Icon Lab overview shows three
+> plain counts: **On Yoto cards**, **Ready to publish**, and **Card not live yet**.
+> **Publish ready icons…** lists the exact live cards and chapters that will
+> change, requires a confirmation tick, and is the only batch path that writes
+> real card icons. It backs up the old card state and icon before each write;
+> icons with a local backup offer **Restore previous icon**. Icons already on
+> a card are verified by PNG SHA-256 and shown as on-card, not re-uploaded.
+> A saved icon with no live card is shown as waiting and is never sent to a
+> guessed destination. Normal curation, saving choices, browsing or exporting
+> a handoff never publishes anything by itself.
+
+### 7. Safe generation: nothing starts just because you looked
+
+- Adding books from the Yoto library is an **import only**. The dialog says so,
+  and the batch importer returns without calling the book queue.
+- The old sidebar tick-boxes, **Load selected** button, book queue strip and
+  keep-warm switch are gone from the studio. The backend queue remains for
+  explicit compatibility/operator calls, but the normal UI never invokes it.
+- Opening a book or chapter is read-only. It never calls autofill, generate,
+  refine or queue endpoints.
+- **Generate new sources…** opens a confirmation naming the one chapter. Only
+  **Start generation for this chapter** submits the job.
+- **Reject icon** and rejecting a source only mark that item. They no longer
+  launch a replacement job behind the same click. A rework starts only after
+  entering notes and pressing **Start rework job**.
+- Stopped bulk jobs are kept as audit history but dismissed from the active
+  studio, so they do not reappear as paused work or resume accidentally.
 
 ## A practical quality checklist
 

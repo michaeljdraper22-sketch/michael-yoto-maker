@@ -1,0 +1,117 @@
+{
+  "status": "passed",
+  "browser": "Chrome/Chromium real headless",
+  "checks": 27,
+  "externalRequests": [],
+  "consoleErrors": [],
+  "passed": [
+    {
+      "name": "overview renders in real browser",
+      "detail": "Overview · TOYO Maker"
+    },
+    {
+      "name": "two sample chapters become one predicted playlist",
+      "detail": "[[1, \"The Lantern Wakes\", 8], [2, \"The Map in the Attic\", 7]]"
+    },
+    {
+      "name": "limited real-Chrome conversion verifies both tracks",
+      "detail": "[-16.45, -16.45]"
+    },
+    {
+      "name": "normalized output is mono 44.1k duration-verified within provisional loudness tolerance",
+      "detail": "[352800, 308700]"
+    },
+    {
+      "name": "UI reports stored local output rather than zero",
+      "detail": "236.9 KiB in this origin’s temporary output · local output stored in browser-private OPFS · ready"
+    },
+    {
+      "name": "browser-downloaded MP3 matches recorded SHA-256",
+      "detail": "129418 bytes"
+    },
+    {
+      "name": "portable draft ZIP contains manifest and verified media",
+      "detail": "['README.txt', 'manifest.json', 'tracks/0001 - The Lantern Wakes.mp3', 'tracks/0002 - The Map in the Attic.mp3']"
+    },
+    {
+      "name": "cover studio loads layered original sample and catalogue",
+      "detail": "10 layers, 6 local-sample artworks"
+    },
+    {
+      "name": "canvas drag edits selected text layer position",
+      "detail": "[0.5, 0.363] -> [0.44000001130891025, 0.33300001430765863]"
+    },
+    {
+      "name": "approved sample icon inserts with provenance and loaded asset",
+      "detail": "Icon · Paper boat"
+    },
+    {
+      "name": "Cover Studio exports clean 720×1141 JPEG and registers proof",
+      "detail": "(720, 1141) JPEG, 78339 bytes"
+    },
+    {
+      "name": "Icon Studio renders eight 16×16 recipes entirely in the browser",
+      "detail": "{'chapters': 1, 'candidates': 8, 'chosen': 'vivid-balanced', 'label': 'Balanced · Vivid', 'bytes': 472, 'generated': True}"
+    },
+    {
+      "name": "Icon ZIP contains chosen RGBA PNG, eight candidates, manifest, sheet and registered proof",
+      "detail": "12 entries, 472 bytes chosen icon"
+    },
+    {
+      "name": "publish review restores verified audio, actual card grouping and saved cover",
+      "detail": "720×1141 JPG · The-Lantern-Club-cover-720x1141.jpg"
+    },
+    {
+      "name": "Publish is disabled until exact review is confirmed",
+      "detail": ""
+    },
+    {
+      "name": "lost response reconciles to one simulated playlist and says not Yoto",
+      "detail": "mock-playlist-ac00bc65-c808-4fd5-89e8-325cbb364668"
+    },
+    {
+      "name": "second-track failure keeps track 1 complete and is recoverable",
+      "detail": "{\"track-001\": \"complete\", \"track-002\": \"pending\"}"
+    },
+    {
+      "name": "retry skips completed track, reuses key and creates exactly one playlist",
+      "detail": "pub_430b6f04-9abd-4b4a-bf07-44dc15cd2c0d"
+    },
+    {
+      "name": "simulated library covers all six states with read-only destinations",
+      "detail": "['available', 'borrowed', 'disconnected', 'expired', 'hold', 'temporarily_unavailable']"
+    },
+    {
+      "name": "hold filter shows only held sample titles",
+      "detail": ""
+    },
+    {
+      "name": "current-loan link opens explicit sample player placeholder, not borrowed audio",
+      "detail": "http://127.0.0.1:9265/web/maker/mock-provider.html"
+    },
+    {
+      "name": "importing borrowed audio is refused with a plain-language reason",
+      "detail": ""
+    },
+    {
+      "name": "mobile overview fits 390px viewport and exposes navigation button",
+      "detail": "{'scroll': 390, 'inner': 390, 'menuVisible': True}"
+    },
+    {
+      "name": "mobile navigation drawer opens",
+      "detail": "none"
+    },
+    {
+      "name": "mobile library view has no page-level horizontal overflow",
+      "detail": "{'scroll': 390, 'inner': 390}"
+    },
+    {
+      "name": "browser flow makes no external/network requests",
+      "detail": "113 requests, all loopback static files"
+    },
+    {
+      "name": "no console errors or uncaught page errors",
+      "detail": "[]"
+    }
+  ]
+}

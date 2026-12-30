@@ -6,21 +6,14 @@ whole MYM app has already been folded into TOYO.
 
 ## The short version
 
-TOYO's developer is describing three different things:
+TOYO's developer is describing two different things:
 
 1. **Move long-running compute off Cloudflare Workers and onto GitHub Actions.**
    That is a good fit for CPU batch work such as turning an uploaded image into
    pixel icons, gathering cover candidates, building a ZIP, or copying an
    archive from cold storage to a temporary download host. MYM's CPU icon
    ladder now does this; the other job types still need porting.
-2. **Use disposable free accounts to obtain compute/token credit.** That part
-   should not be built. Creating accounts automatically, using their trial
-   tokens and deleting them is free-tier abuse. It also conflicts with GitHub's
-   own account rules and with the terms almost any AI/compute provider will
-   apply. The useful, legitimate equivalent is **TOYO-owned service accounts,
-   budgets, and ephemeral jobs or sandboxes that are created and destroyed
-   under that one account**.
-3. **Fold MYM's features into the TOYO website.** This is bigger than the icon
+2. **Fold MYM's features into the TOYO website.** This is bigger than the icon
    ladder. The realistic approach is to port the design tools and their CPU
    jobs into TOYO's existing account/UI/R2/D1 platform, keep the
    credential-heavy library download tools local, and add a separately funded
@@ -60,43 +53,6 @@ The developer's proposal is therefore to split the system:
 
 That is a sound hosting pattern for the deterministic CPU work. It is not a
 way to get a GPU for free (more below).
-
-## What about the free-account/token idea?
-
-The sentence about finding "some agent system" that lets GitHub Actions create
-a free account, use its tokens for compute, fetch the results and delete the
-account is not describing a standard GitHub or Cloudflare feature. It sounds
-like **automated trial/free-tier farming**:
-
-- a browser/computer-use agent signs up somewhere that offers free AI or GPU
-  credit;
-- the runner extracts an API token from the new account;
-- it spends the credit on the job, downloads the result, then deletes the
-  account and repeats.
-
-Technically such agents and signup automation exist, but no legitimate provider
-offers an API for "make anonymous free accounts and spend their tokens".
-CAPTCHAs, email/phone checks, card checks and fraud detection are there on
-purpose. GitHub's Terms of Service explicitly say a human must create an
-account, accounts registered by bots or automated methods are not permitted,
-and a person may not maintain more than one free account (one machine account
-is allowed for genuine automation). Other compute and model providers have
-their own anti-abuse and eligibility terms.
-
-For TOYO this is not a good engineering path:
-
-- it risks suspension of the accounts and projects doing the work;
-- tokens/keys would move through public-repository automation, which is the
-  wrong place for credentials;
-- it can create payment fraud and legal exposure for the community;
-- it is unnecessary for GitHub's own CPU runners, which are already free on
-  public repositories within GitHub's rules.
-
-**The legitimate version:** TOYO owns one or a few real service accounts, with
-billing caps and two-factor authentication. A job gets a short-lived,
-least-privileged API token or sandbox under that account, does the work, and
-the runner/sandbox is destroyed. That is ordinary cloud job isolation. It is
-not a new account per job.
 
 ## What has already been built
 
@@ -198,8 +154,7 @@ not run on a standard free CPU runner. Options, in order of practicality:
 2. **Use a metered image API under TOYO's own account** for new cover/icon
    illustrations. Keep the key in Worker/GitHub secrets, cap spend per member
    and globally, and show the price. A user may bring their own provider key
-   for their own job. This turns "free accounts" into one legitimate account
-   with a budget.
+   for their own job.
 3. **Use Cloudflare Workers AI** for small, hosted AI steps where its models
    meet the quality bar. Current published allowance is 10,000 Neurons/day
    free across Workers plans, then $0.011 per 1,000 Neurons on Paid. It is
@@ -211,8 +166,7 @@ not run on a standard free CPU runner. Options, in order of practicality:
 5. **A self-hosted GPU runner or external GPU/container provider owned by
    TOYO.** The same GitHub Actions job API can target it, with a queue and an
    idle shutdown policy. A GPU sandbox is created per job under one account
-   and destroyed afterwards — the legitimate version of the developer's
-   create/use/delete idea.
+   and destroyed afterwards.
 
 The "agent" part should be narrow. Deterministic image/audio/archive steps
 belong in normal Python code in Actions. An LLM/browser agent is useful only
@@ -351,8 +305,7 @@ public runs.
    Upgrader around this path. Do not claim free GPU compute on standard
    `ubuntu-latest`.
 4. Limit autonomous agent behavior to tool calls and recommendations with
-   bounded budgets. Final choices remain with the member. Do not build
-   account-generation or trial-farming automation.
+   bounded budgets. Final choices remain with the member.
 
 Acceptance: an opted-in member can run a generation with a visible budget;
 failed/over-budget jobs stop safely; no credentials reach the browser.
@@ -424,21 +377,16 @@ capacity.
 
 ## Plain reply you can send him
 
-> I looked into what you were describing. I think it splits into three parts.
+> I looked into what you were describing. I think it splits into two parts.
 > The GitHub Actions part is a great fit: I've already got the CPU icon
 > finisher running there, with a Cloudflare Worker that dispatches it and
 > returns the result. The next pieces I'd move are the cover lookup/print
 > masters and the archive ZIP/restore jobs, using a proper job queue and R2
 > instead of short-lived artifacts.
 >
-> The "create free accounts with an agent, use their tokens, delete the
-> account" part I don't want to build. That's trial/free-tier abuse, it breaks
-> the providers' terms and risks the project's accounts. If the goal is
-> disposable compute, the safe version is a TOYO-owned service account with a
-> budget and ephemeral jobs/sandboxes that are created and deleted inside that
-> account. Free GPU isn't included with standard public GitHub runners;
-> GitHub's GPU larger runners are paid and plan-restricted, or we can use a
-> metered image API/self-hosted GPU for the generative parts.
+> Free GPU isn't included with standard public GitHub runners; GitHub's GPU
+> larger runners are paid and plan-restricted, or we can use a metered image
+> API/self-hosted GPU for the generative parts.
 >
 > On folding in the whole app: yes to the studio parts (pixel icons, cover
 > print masters, sheet printing, later optional AI generation). I don't think

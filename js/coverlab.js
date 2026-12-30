@@ -37,6 +37,7 @@
     'audio-only-anthology': 'Audio collection or anthology',
     'audio-only-original': 'Audio-only / no single book cover',
     'benchmark': 'External benchmark from the conversation',
+    'coverupgrade': 'Cover Upgrader import',
   };
 
   function setBusy(label, detail) {
@@ -509,5 +510,18 @@
     render();
   }
 
-  YM.CoverLab = { show, refresh: async () => { await reload(); render(); }, _state: () => S };
+  async function openChosen() {
+    S.selected = '';
+    S.filter = 'chosen';
+    S.q = '';
+    S.error = '';
+    S.notice = '';
+    S.busy = '';
+    S.loading = true;
+    try { await refreshOverview(); S.project = null; } catch (err) { S.error = err.message || 'Could not load the Cover Art Lab.'; }
+    S.loading = false;
+    render();
+  }
+
+  YM.CoverLab = { show, refresh: async () => { await reload(); render(); }, openChosen, _state: () => S };
 })(window.YM);

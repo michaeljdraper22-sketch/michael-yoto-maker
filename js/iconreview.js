@@ -226,7 +226,7 @@
     }
     const m = YM.UI.modal({
       title: 'Icon Lab',
-      subtitle: 'Pick a source → pick an icon → final card',
+      subtitle: 'See what is on Yoto · publish ready icons · edit safely',
       wide: true,
       dismissable: true,
       body: `<div class="px-studio px-review-standalone"><div class="px-reviewpane" id="pxReviewPane"></div></div>`,

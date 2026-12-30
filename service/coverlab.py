@@ -16,6 +16,7 @@ All files and decisions live under ~/.yoto-maker/coverlab (or COVERLAB_DATA).
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -1617,6 +1618,137 @@ def add_composed_original(pid: str, master_path: Path, *, label: str, engine: st
 
 
 # ---------------------------------------------------------------------------
+# Admission of finished masters made in Cover Upgrader
+# ---------------------------------------------------------------------------
+
+def import_finished_original(payload: dict) -> dict:
+    """Create a Cover Art Lab project from an already-finished 720 × 1141 master.
+
+    This is the bridge for covers upgraded from the user's own images: the
+    master already has its final art and lettering, so it is stored as a
+    selected original treatment (never disguised as a published cover).  The
+    project then behaves like every other lab card: it appears in Chosen, can
+    be proofed/downloaded, and is included in the lab's chosen export.
+    """
+    body = payload if isinstance(payload, dict) else {}
+    title = _clean_text(body.get("title"), 280)
+    if not title:
+        raise CoverLabError("An imported cover needs a title.", 400)
+    author = _clean_text(body.get("author"), 200)
+    m = re.match(r"^data:image/(?:jpeg|jpg|png|webp);base64,(.+)$", str(body.get("data") or "").strip(), re.S)
+    if not m:
+        raise CoverLabError("Import needs a finished JPEG or PNG master.", 400)
+    try:
+        raw = base64.b64decode(m.group(1), validate=False)
+    except Exception as exc:
+        raise CoverLabError("Could not decode that cover image.", 400) from exc
+    if not raw or len(raw) > 24 * 1024 * 1024:
+        raise CoverLabError("That cover image is empty or too large (max 24 MB).", 400)
+    try:
+        with Image.open(io.BytesIO(raw)) as probe:
+            probe.load()
+            master = probe.convert("RGB")
+    except Exception as exc:
+        raise CoverLabError("That imported cover is not a readable image.", 400) from exc
+    if master.size != (MASTER_W, MASTER_H):
+        raise CoverLabError(
+            f"A finished Cover Upgrader master must be exactly {MASTER_W} × {MASTER_H} (got {master.width} × {master.height}).", 422)
+    requested_id = _clean_text(body.get("id"), 100)
+    if requested_id and not SAFE_ID.match(requested_id):
+        raise CoverLabError("Invalid imported cover project id.", 400)
+    pid = requested_id or ("ug-" + hashlib.sha1(title.encode("utf-8") + b"|" + raw[:4096]).hexdigest()[:10])
+    import_key = hashlib.sha256(raw).hexdigest()
+    # Importing the same finished master again (for example the same .mym
+    # dropped back into Cover Upgrader) must not create a second lab project.
+    try:
+        for dirname in _projects_dir().iterdir():
+            if not dirname.is_dir() or not SAFE_ID.match(dirname.name):
+                continue
+            candidate = _read_json(dirname / "project.json")
+            if isinstance(candidate, dict) and candidate.get("importKey") == import_key:
+                return {"ok": True, "project": project_view(candidate), "created": False}
+    except OSError:
+        pass
+    if _project_path(pid).exists():
+        existing = project_view(_load(pid))
+        return {"ok": True, "project": existing, "created": False}
+    label = _clean_text(body.get("label"), 120) or "Cover Upgrader original · full-bleed AI cover"
+    engine = _clean_text(body.get("engine"), 160) or "Qwen-Image-Edit 2511 (local) + Cover Upgrader"
+    prompt = str(body.get("prompt") or "")[:12000]
+    note = _clean_text(body.get("note"), 1000) or "Finished cover upgraded from the user's own chosen image in Cover Upgrader, then imported as a print choice."
+    order = body.get("order")
+    if order is None:
+        order = -1
+    temp_dir = data_root() / "imports"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    temp_master = temp_dir / f"{pid}-{secrets.token_hex(4)}.jpg"
+    master.save(temp_master, "JPEG", quality=97, optimize=True)
+    try:
+        create_project({
+            "id": pid, "title": title, "author": author, "note": note,
+            "cardId": _clean_text(body.get("cardId"), 100), "order": order,
+            "pilot": False, "pilotGroup": _clean_text(body.get("pilotGroup"), 80),
+        })
+        try:
+            imported = add_composed_original(
+                pid, temp_master, label=label, engine=engine, prompt=prompt,
+                seed=body.get("seed"), raw_path=None, notes=note,
+            )
+            chosen = next((t for t in imported.get("treatments") or [] if t.get("kind") == "original"), None)
+            if not chosen:
+                raise CoverLabError("The imported master was stored but could not be selected.", 500)
+            final = choose_treatment(
+                pid, chosen["id"],
+                note=_clean_text(body.get("selectionNote"), 500) or "Finished Cover Upgrader master imported as the chosen print artwork.",
+            )
+            stored = _load(pid)
+            stored["importKey"] = import_key
+            _save(stored)
+            final = project_view(stored)
+        except Exception:
+            # Do not leave an empty half-created project behind if admission fails.
+            shutil.rmtree(_pdir(pid), ignore_errors=True)
+            raise
+    finally:
+        try:
+            temp_master.unlink(missing_ok=True)
+        except Exception:
+            pass
+    return {"ok": True, "project": final, "created": True}
+
+
+def import_finished_originals(payload: dict) -> dict:
+    """Bulk version used by Cover Upgrader's 'Open in Cover Art Lab' buttons."""
+    body = payload if isinstance(payload, dict) else {}
+    items = body.get("items")
+    if not isinstance(items, list) or not items:
+        raise CoverLabError("Give at least one finished cover to import.", 400)
+    if len(items) > 24:
+        raise CoverLabError("Import at most 24 finished covers at a time.", 400)
+    projects, errors = [], []
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append({"index": i + 1, "title": "", "error": "Malformed import entry."})
+            continue
+        try:
+            res = import_finished_original(item)
+            pr = res["project"]
+            projects.append({
+                "id": pr["id"], "title": pr.get("title", ""), "author": pr.get("author", ""),
+                "state": pr.get("state", ""), "created": res.get("created", False),
+                "chosenUrl": (pr.get("chosen") or {}).get("url", ""),
+                "url": "/#/coverlab/" + urllib.parse.quote(pr["id"]),
+            })
+        except CoverLabError as exc:
+            errors.append({"index": i + 1, "title": _clean_text(item.get("title"), 120), "error": str(exc)})
+        except Exception as exc:
+            errors.append({"index": i + 1, "title": _clean_text(item.get("title"), 120), "error": f"{type(exc).__name__}: {exc}"})
+    if not projects:
+        raise CoverLabError(errors[0]["error"] if errors else "No finished covers were imported.", 400)
+    return {"ok": True, "projects": projects, "errors": errors, "count": len(projects)}
+
+
+# ---------------------------------------------------------------------------
 # views / assets / export
 # ---------------------------------------------------------------------------
 
@@ -1728,7 +1860,15 @@ def list_projects() -> list[dict]:
             p = _read_json(dirname / "project.json")
             if isinstance(p, dict) and p.get("id") == dirname.name:
                 rows.append(_summary(p))
-    rows.sort(key=lambda r: (0 if r.get("pilot") else 1, r.get("order") if r.get("order") is not None else 10**9, r.get("title") or ""))
+    def _sort_key(r):
+        order = r.get("order")
+        # Newly imported Cover Upgrader masters use a negative order and sit at
+        # the top of the lab so they are immediately visible; then pilot cards,
+        # then the rest of the library alphabetically.
+        if not r.get("pilot") and isinstance(order, (int, float)) and order < 0:
+            return (0, order, r.get("title") or "")
+        return (1 if r.get("pilot") else 2, order if order is not None else 10**9, r.get("title") or "")
+    rows.sort(key=_sort_key)
     return rows
 
 
@@ -1820,6 +1960,10 @@ def dispatch(method: str, path: str, query: dict | None = None, body: Any = None
         return {"ok": True, "projects": list_projects()}
     if path == "/api/coverlab/projects" and method == "POST":
         return {"ok": True, "project": create_project(body)}
+    if path == "/api/coverlab/import-original" and method == "POST":
+        return import_finished_original(body)
+    if path == "/api/coverlab/import-originals" and method == "POST":
+        return import_finished_originals(body)
     if path == "/api/coverlab/export" and method == "GET":
         return export_chosen()
     m = re.match(r"^/api/coverlab/projects/([^/]+)/assets/(.+)$", path)

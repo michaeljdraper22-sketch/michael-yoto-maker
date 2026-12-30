@@ -26,16 +26,13 @@ from the desktop app and where browser limits are likely.
 
 ## The revised compute boundary
 
-An earlier suggestion in the same message speculated about turning agent
-compute jobs into GitHub Actions jobs, including an idea about creating free
-accounts, using their tokens and deleting the accounts. The developer then
-sent an explicit correction:
+The developer's compute boundary is explicit:
 
 > “One change to my earlier GitHub Actions suggestion — let’s use Actions to
 > build, test and package the software. Members’ browsers would handle audio
 > conversion on their own devices.”
 
-That correction is also the boundary in [the TOYO Maker plan](../TOYO-MAKER-PLAN.md):
+That boundary is also recorded in [the TOYO Maker plan](../TOYO-MAKER-PLAN.md):
 
 - Public-repository GitHub Actions may build, test, lint and package the
   software that maintains this repository. They do not process members'
@@ -46,19 +43,11 @@ That correction is also the boundary in [the TOYO Maker plan](../TOYO-MAKER-PLAN
   promised.
 - Cloudflare may host static assets and TOYO-owned interfaces. TOYO owns any
   paid or hosted account, budget, OAuth secrets and live Yoto integration.
-- The speculative automated free-account creation, token pooling or rotation,
-  and account deletion scheme is **not a goal of this project and is not
-  approved for implementation**. It conflicts with the later correction, the
-  plan's working rules and service terms. No agent should test or build it.
-  Legitimate hosted compute uses a TOYO-owned account within its terms and
-  budget, or free tiers used by that single legitimate account as allowed.
 
 The existing [TOYO compute roadmap](TOYO-COMPUTE-ROADMAP.md) analyses the
-original compute idea in more depth and reaches the same conclusion. The
-already-shipped icon compute adapter is separate work: it runs deterministic
-software-maintaining CPU jobs with a TOYO-owned repository token and is not a
-precedent for account farming or for moving member audiobook conversion to
-public Actions.
+compute idea in more depth. The already-shipped icon compute adapter is
+separate work: it runs deterministic software-maintaining CPU jobs with a
+TOYO-owned repository token.
 
 ## Mapping the ask to deliverables
 

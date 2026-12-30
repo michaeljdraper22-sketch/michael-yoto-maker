@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TOYO Maker Icon Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1720">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/icons.css">
+</head>
+<body class="icon-page">
+<header class="ic-topbar">
+  <div class="ic-brand"><span class="ic-logo" aria-hidden="true">▦</span><div><span class="ic-eyebrow">TOYO MAKER · LOCAL PIXEL FINISHER</span><h1>Icon Studio</h1></div></div>
+  <div class="ic-title-fields"><label>Card title<input id="iconCardTitle" maxlength="120" placeholder="e.g. The BFG" spellcheck="false"></label><label>Author / artist<input id="iconCardAuthor" maxlength="100" placeholder="optional" spellcheck="false"></label></div>
+  <div class="ic-top-actions"><span id="iconSaveState" class="ic-state" role="status">Choose chapter illustrations to begin</span><a class="ic-btn ic-btn-ghost ic-back" href="index.html#artwork" target="_top">← Maker</a></div>
+</header>
+<div class="ic-intro"><div><span class="ic-kicker">16 × 16 RGBA · FOUR SHARPNESS STAGES · TWO PALETTES</span><h2>Turn chapter illustrations into crisp little icons.</h2><p>Everything on this page runs in your browser: Canvas resampling, weighted median-cut palettes, block-majority pixel art, ink emphasis and transparent PNG/ZIP export. Select illustrations you already own—there is no image-generation model call, upload or Yoto account write here.</p></div><div class="ic-intro-badge"><b>LOCAL + EXPLICIT</b><span>Finishes supplied art; it does not paint new source illustrations.</span></div></div>
+<section class="ic-control-panel">
+  <div class="ic-import"><input type="file" id="iconSourceFiles" class="ic-hidden" accept=".png,.jpg,.jpeg,.webp,.json,image/png,image/jpeg,image/webp,application/json" multiple><button type="button" class="ic-btn ic-btn-gold" id="btnIconChoose">＋ Choose chapter art</button><span class="ic-hint">PNG / JPEG / WebP, one per chapter. An optional <code>toyo-icon-suggestions.json</code> can carry titles and saved desktop recipe suggestions.</span></div>
+  <div class="ic-control-divider"></div>
+  <div class="ic-controls"><label>Quick recipe<select id="iconSingleRecipe"></select></label><label class="ic-check"><input type="checkbox" id="iconAllLadder" checked><span>Generate all 8 looks per chapter</span></label><button type="button" class="ic-btn ic-btn-mint" id="btnIconGenerate" disabled>Generate icons</button></div>
+  <div class="ic-control-divider"></div>
+  <div class="ic-export"><button type="button" class="ic-btn ic-btn-ghost" id="btnIconSheet" disabled>Download contact sheet</button><button type="button" class="ic-btn ic-btn-ghost" id="btnIconZip" disabled>Export icons ZIP</button><button type="button" class="ic-btn ic-btn-quiet" id="btnIconClear" disabled>Clear sources</button></div>
+</section>
+<section class="ic-progress-panel" id="iconProgressPanel" hidden><div class="ic-progress-head"><b id="iconProgressTitle">Preparing…</b><span id="iconProgressPercent">0%</span></div><div class="ic-progress-track"><div class="ic-progress-fill" id="iconProgressFill"></div></div><small id="iconProgressDetail"></small></section>
+<section class="ic-work" id="iconWork">
+  <div class="ic-empty" id="iconEmpty"><div class="ic-empty-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic-kicker">NO RAW ILLUSTRATIONS YET</span><h2>Bring the chapter art you want finished.</h2><p>For a saved MYM Icon Lab project, choose its <code>raws/*.png</code> illustrations here. Name chapter files like <code>01 - The Witching Hour.png</code> so order and titles are clear. The app generates new local candidates only—it never applies them to a live Yoto card.</p></div>
+  <div class="ic-summary" id="iconSummary" hidden></div>
+  <div class="ic-grid" id="iconGrid" hidden></div>
+</section>
+<div id="iconToast" class="ic-toast" role="status" hidden></div>
+<dialog id="iconPreviewDialog" class="ic-dialog"><div class="ic-dialog-head"><div><b id="iconPreviewTitle">Icon preview</b><small id="iconPreviewSub"></small></div><button type="button" class="ic-btn ic-btn-quiet" id="btnIconPreviewClose">Close</button></div><div class="ic-dialog-body"><img id="iconPreviewImage" alt="Enlarged pixel icon preview"><div id="iconPreviewInfo" class="ic-preview-info"></div></div></dialog>
+<script src="config/toyo-host.js"></script>
+<script type="module" src="js/icon-studio.js"></script>
+</body>
+</html>

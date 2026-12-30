@@ -6,3 +6,4 @@ ddgs>=9.0
 websocket-client>=1.7
 yt-dlp>=2024.1.1
 pymupdf>=1.24
+py7zr>=1.0

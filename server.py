@@ -19,6 +19,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -39,14 +40,14 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
     from service import (appinfo, audio, config, coverlab, coverupgrade, debrid, diagnostics,  # noqa: E402
-                         holdwatch, hoopla, iconlab, iconreview, jobs, libby, library,
+                         holdwatch, hoopla, iconlab, iconreview, jobs, lantern_export, libby, library,
                          sources, spotify_capture, stremio, yotolib, youtube, yoto)
     from service.util import human_size  # noqa: E402
 except ImportError as exc:  # pragma: no cover - first-run experience
     print("\n  Michael Yoto Maker needs a few Python packages.\n")
     print(f"  Missing: {exc}\n")
     print("  Fix it with:\n")
-    print("      python -m pip install requests mutagen Pillow\n")
+    print("      python -m pip install -r requirements.txt\n")
     raise SystemExit(1)
 
 STATIC_ALLOWED = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico",
@@ -467,7 +468,86 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_file(result["__file__"], result.get("mime") or "application/octet-stream")
         return self.json(result)
 
+    def handle_lantern(self, method: str, path: str, query: dict):
+        """Read-only Lantern hand-off API: list cards and build Yackorder 7z exports."""
+        if method not in ("GET", "HEAD"):
+            return self.error("The Lantern export API is read-only.", 405)
+
+        if path == "/api/lantern":
+            return self.json({
+                "ok": True,
+                "service": appinfo.APP_NAME,
+                "apiVersion": 1,
+                "format": "yackorder-archive",
+                "archiveVersion": 1,
+                "categories": list(lantern_export.CATEGORIES),
+                "defaultCategory": lantern_export.DEFAULT_CATEGORY,
+                "localCardIdPrefix": lantern_export.LOCAL_ID_PREFIX,
+                "cardIdRule": (
+                    "Published cards keep their Yoto cardId. Unpublished cards get a "
+                    "persistent mym + 5-character local id; pass cardId= to choose a "
+                    "new 5-12 character id for an unpublished card."
+                ),
+                "endpoints": {
+                    "list": "/api/lantern/cards",
+                    "card": "/api/lantern/cards/{jobId}/{cardIndex}",
+                    "archive": "/api/lantern/cards/{jobId}/{cardIndex}/archive.7z?category=stories",
+                },
+            })
+
+        if path == "/api/lantern/cards":
+            return self.json({"cards": jobs.lantern_list()})
+
+        match = re.fullmatch(
+            r"/api/lantern/cards/([A-Za-z0-9._-]+)/(\d+)(/archive\.7z)?", path
+        )
+        if not match:
+            return self.error("Not found", 404)
+        job_id = match.group(1)
+        card_index = int(match.group(2))
+        wants_archive = bool(match.group(3))
+        try:
+            job = jobs.get(job_id)
+        except KeyError:
+            return self.error("No such job", 404)
+
+        if not wants_archive:
+            try:
+                card = lantern_export.find_card(job, card_index)
+                return self.json(jobs.lantern_card_meta(job, card))
+            except lantern_export.LanternExportError as exc:
+                return self.error(str(exc), exc.status)
+            except (KeyError, TypeError, ValueError) as exc:
+                return self.error(str(exc), 400)
+
+        try:
+            requested_id = (query.get("cardId") or [None])[0]
+            category = (query.get("category") or [None])[0]
+            card_id = jobs.lantern_card_id(job_id, card_index, requested_id=requested_id)
+            chosen_category = jobs.lantern_category(job_id, category)
+            with tempfile.TemporaryDirectory(prefix="mym-lantern-download-") as tmp:
+                built = lantern_export.build_job_archive(
+                    jobs._job_dir(job_id),
+                    job,
+                    card_index,
+                    card_id=card_id,
+                    category=chosen_category,
+                    output_dir=Path(tmp),
+                )
+                return self.send_archive_download(built.path, built.filename)
+        except lantern_export.LanternExportError as exc:
+            return self.error(str(exc), exc.status)
+        except ValueError as exc:
+            return self.error(str(exc), 400)
+        except KeyError:
+            return self.error("No such job or card", 404)
+        except Exception as exc:  # noqa: BLE001 - surface a local actionable error
+            traceback.print_exc()
+            return self.error(f"Lantern export failed: {type(exc).__name__}: {exc}", 500)
+
     def handle_api(self, method: str, path: str, query: dict):
+        if path == "/api/lantern" or path.startswith("/api/lantern/"):
+            return self.handle_lantern(method, path, query)
         if path == "/api/iconlab" or path.startswith("/api/iconlab/"):
             return self.handle_iconlab(method, path, query)
         if path == "/api/coverlab" or path.startswith("/api/coverlab/"):
@@ -1454,6 +1534,42 @@ a{{color:#ffb020}}</style></head>
                 self.wfile.write(data)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+    def send_archive_download(self, path: Path, filename: str):
+        """Stream a generated 7z attachment without buffering it in memory."""
+        path = Path(path)
+        if not path.is_file():
+            return self.error("File missing", 404)
+        size = path.stat().st_size
+        fallback = (
+            filename.encode("ascii", "replace")
+            .decode("ascii")
+            .replace('"', "'")
+            .replace("\r", "")
+            .replace("\n", "")
+        )
+        encoded = urllib.parse.quote(filename, safe="")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-7z-compressed")
+        self.send_header("Content-Length", str(size))
+        self.send_header(
+            "Content-Disposition",
+            f'attachment; filename="{fallback}"; filename*=UTF-8\'\'{encoded}',
+        )
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            with path.open("rb") as handle:
+                while True:
+                    chunk = handle.read(1 << 20)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def serve_file(self, path: Path, content_type: str):
         path = Path(path)

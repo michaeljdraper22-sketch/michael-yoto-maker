@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TOYO Maker — prepare, design and share audiobooks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#13212d">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; media-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/maker.css">
+</head>
+<body data-view="overview">
+<a class="skip-link" href="#mainContent">Skip to content</a>
+<div id="app">
+  <aside id="sidebar" class="sidebar" aria-label="Maker navigation">
+    <a class="brand" href="#overview" data-go="overview" aria-label="TOYO Maker home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="11" fill="#ffc857"/><path d="M10 14.5c0-2 1.5-3.5 3.5-3.5h13c2 0 3.5 1.5 3.5 3.5v11c0 2-1.5 3.5-3.5 3.5h-13c-2 0-3.5-1.5-3.5-3.5z" fill="#13212d"/><circle cx="20" cy="20" r="5.3" fill="#ffc857"/><circle cx="20" cy="20" r="2" fill="#13212d"/></svg></span>
+      <span><strong>TOYO</strong><em>Maker</em></span>
+    </a>
+    <p class="side-kicker">Your audiobook workshop</p>
+    <nav class="nav-list">
+      <button type="button" class="nav-item" data-go="overview"><span class="nav-ico" aria-hidden="true">⌂</span><span>Overview</span></button>
+      <button type="button" class="nav-item" data-go="audio"><span class="nav-ico" aria-hidden="true">♫</span><span>Prepare audio</span><small id="navAudioBadge"></small></button>
+      <button type="button" class="nav-item" data-go="artwork"><span class="nav-ico" aria-hidden="true">✦</span><span>Artwork</span></button>
+      <button type="button" class="nav-item" data-go="icons"><span class="nav-ico" aria-hidden="true">▦</span><span>Pixel icons</span></button>
+      <button type="button" class="nav-item" data-go="sheets"><span class="nav-ico" aria-hidden="true">▤</span><span>Print sheets</span></button>
+      <button type="button" class="nav-item" data-go="publish"><span class="nav-ico" aria-hidden="true">➜</span><span>Publish</span><small class="sim-tag">SIM</small></button>
+      <button type="button" class="nav-item" data-go="library"><span class="nav-ico" aria-hidden="true">▥</span><span>Connected libraries</span><small class="sim-tag">SIM</small></button>
+    </nav>
+    <div class="side-bottom">
+      <div class="privacy-chip"><span aria-hidden="true">●</span><div><b>Local-first</b><small>Your recordings stay in this browser.</small></div></div>
+      <p class="side-version">Browser proof · M2+ working build</p>
+    </div>
+  </aside>
+
+  <div class="shell">
+    <header class="topbar">
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button>
+      <div class="crumbs"><span>TOYO Maker</span><span class="sep">/</span><b id="crumbCurrent">Overview</b></div>
+      <div class="top-badges">
+        <span class="pill status-provisional" title="Production values still need TOYO confirmation">Provisional settings</span>
+        <span class="pill status-local">No account needed for audio or artwork</span>
+      </div>
+    </header>
+    <main id="mainContent" tabindex="-1">
+      <!-- OVERVIEW -->
+      <section class="view" id="view-overview" aria-labelledby="overviewTitle">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">BROWSER-ONLY WORKSHOP</span>
+            <h1 id="overviewTitle">From a long recording to a story they’ll love.</h1>
+            <p>Prepare chaptered audio on your own device, make artwork and print-ready labels, then review exactly what will be published. No Python, FFmpeg install or browser extension.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-warm btn-lg" data-go="audio">Prepare an audiobook <span aria-hidden="true">→</span></button>
+              <button type="button" class="btn btn-ghost-light btn-lg" data-go="artwork">Open artwork studio</button>
+            </div>
+            <div class="hero-trust"><span>✓ Audio never uploaded</span><span>✓ Resumable local work</span><span>✓ Honest provisional limits</span></div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="book-card back"></div>
+            <div class="book-card front">
+              <div class="mini-sun"></div>
+              <div class="mini-hills"></div>
+              <small>THE LANTERN CLUB</small>
+              <strong>a little<br>adventure</strong>
+              <span>TOYO MAKER SAMPLE</span>
+            </div>
+            <div class="wave-line"></div>
+            <div class="float-note note-a">♫</div><div class="float-note note-b">♪</div>
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <div><span class="eyebrow">YOUR WORKFLOW</span><h2>Four steps, one calm workspace</h2></div>
+          <p>Everything local is usable now. Account-bound steps are labelled as simulated until TOYO connects its own services.</p>
+        </div>
+        <div class="journey-grid">
+          <button type="button" class="journey-card accent-sun" data-go="audio">
+            <span class="step-no">01</span><span class="journey-ico">♫</span>
+            <h3>Prepare the audio</h3>
+            <p>Import chaptered MP3s, see the planned tracks and cards, then encode locally in workers — resumable after closing the tab.</p>
+            <b id="overviewAudioState">Start with audio →</b>
+          </button>
+          <button type="button" class="journey-card accent-mint" data-go="artwork">
+            <span class="step-no">02</span><span class="journey-ico">✦</span>
+            <h3>Design artwork &amp; pixel icons</h3>
+            <p>Compose a portrait cover from your own art and lettering, then finish chapter illustrations into crisp 16×16 icons locally.</p>
+            <b>Open cover &amp; icon studios →</b>
+          </button>
+          <button type="button" class="journey-card accent-coral" data-go="sheets">
+            <span class="step-no">03</span><span class="journey-ico">▤</span>
+            <h3>Print the label sheets</h3>
+            <p>The original standalone Sheet Studio is included: edit, save, reopen and export Letter or A4 PDFs.</p>
+            <b>Open Sheet Studio →</b>
+          </button>
+          <button type="button" class="journey-card accent-lilac" data-go="publish">
+            <span class="step-no">04</span><span class="journey-ico">➜</span>
+            <h3>Review and publish</h3>
+            <p>Confirm the account, artwork, track order and card groups. The provider is a local simulation until TOYO supplies live access.</p>
+            <b>Open publish review →</b>
+          </button>
+        </div>
+
+        <div class="overview-lower">
+          <article class="panel promise-panel">
+            <span class="eyebrow">WHAT STAYS WHERE</span>
+            <h2>A clean boundary you can explain to TOYO</h2>
+            <div class="boundary-list">
+              <div><span class="b-ico green">✓</span><p><b>In this browser</b><small>Audio decode, loudness measurement, gain, MP3 encoding, artwork rendering and print exports.</small></p></div>
+              <div><span class="b-ico blue">✓</span><p><b>Software CI on GitHub Actions</b><small>Tests, static builds and packages only — never member recordings or credentials.</small></p></div>
+              <div><span class="b-ico amber">↔</span><p><b>TOYO-owned live services</b><small>Sign-in, Yoto OAuth and uploads, approved library APIs. Simulated in this build, with the contract documented.</small></p></div>
+            </div>
+          </article>
+          <article class="panel truth-panel">
+            <span class="eyebrow">THE HONEST PART</span>
+            <h2>What is actually proven?</h2>
+            <p class="truth-lead">We report what ran, on which machine and browser. Anything waiting on TOYO’s credentials or a reviewer stays plainly marked open.</p>
+            <ul class="truth-list" id="overviewEvidence">
+              <li><span>Browser audio engine</span><b id="overviewProof">See measured proof</b></li>
+              <li><span>Yoto publishing</span><b class="warn">Mock only — TOYO owns live OAuth</b></li>
+              <li><span>Connected libraries</span><b class="warn">Simulated records — official access pending</b></li>
+              <li><span>Physical print measurement</span><b class="warn">Reviewer with printer required</b></li>
+            </ul>
+            <button type="button" class="text-link" id="overviewProofLink">Read the build notes and evidence status</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- AUDIO -->
+      <section class="view" id="view-audio" aria-labelledby="audioTitle" hidden>
+        <div class="page-head">
+          <div><span class="eyebrow">PREPARE · ON YOUR DEVICE</span><h1 id="audioTitle">Bring a long recording to life.</h1><p>MP3 in, Yoto-ready MP3 out. Single-thread WebAssembly workers mean no special server headers or cross-origin isolation.</p></div>
+          <button type="button" class="btn btn-quiet" id="btnNewAudio">＋ New audiobook</button>
+        </div>
+        <div class="notice notice-provisional">
+          <b>Provisional baseline.</b> 60 min / 100 MiB per track, 100 tracks / 500 MiB per card, MP3 mono 44.1 kHz at 128 kbps, target −16 LUFS. These mirror the desktop reference until TOYO confirms current Yoto limits.
+        </div>
+        <input type="file" id="audioFileInput" class="visually-hidden" accept=".mp3,audio/mpeg" multiple>
+        <div id="audioEmpty" class="empty-stage">
+          <div class="empty-illustration" aria-hidden="true"><span class="disc">♫</span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <span class="eyebrow">CHAPTERED OR ONE LONG FILE</span>
+          <h2>Drop your prepared MP3s here</h2>
+          <p>Pick one recording per chapter, or a single unmarked recording. We’ll read it, plan the splits and show the predicted cards before any encoding starts.</p>
+          <button type="button" class="btn btn-primary btn-lg" id="btnChooseAudio">Choose local MP3 files</button>
+          <div class="sample-row"><button type="button" class="text-link" id="btnSampleAudio">Use the original two-chapter sample</button><span>No upload, no account</span></div>
+          <div class="drop-facts"><div><b>Runs locally</b><span>Workers + OPFS storage</span></div><div><b>Measured, not promised</b><span>Desktop Chrome proof included</span></div><div><b>You stay in control</b><span>Cancel, resume or clear media</span></div></div>
+        </div>
+        <div id="audioWorkspace" hidden></div>
+      </section>
+
+      <!-- ARTWORK -->
+      <section class="view" id="view-artwork" aria-labelledby="artTitle" hidden>
+        <div class="page-head"><div><span class="eyebrow">DESIGN · MATCHING ARTWORK</span><h1 id="artTitle">A cover that feels like the story.</h1><p>Use your own raster artwork, add lettering and shapes, then export a local proof at the proposed Yoto cover size.</p></div><a class="btn btn-quiet" href="cover.html">Open full-screen studio ↗</a></div>
+        <div class="art-embed"><iframe id="coverFrame" src="cover.html?embed=1" title="TOYO Maker cover studio"></iframe></div>
+      </section>
+
+      <!-- ICONS -->
+      <section class="view" id="view-icons" aria-labelledby="iconsTitle" hidden>
+        <div class="page-head"><div><span class="eyebrow">FINISH · 16 × 16 CHAPTER ICONS</span><h1 id="iconsTitle">Small pictures with a big job.</h1><p>Turn chapter illustrations you already own into a ladder of crisp pixel icons with local Canvas and palette math. Generate and export new candidates only — nothing is written to a live Yoto card.</p></div><a class="btn btn-quiet" href="icons.html" target="_blank" rel="noopener">Open full-screen Icon Studio ↗</a></div>
+        <div class="art-embed"><iframe id="iconFrame" src="icons.html?embed=1" title="TOYO Maker Icon Studio"></iframe></div>
+      </section>
+
+      <!-- SHEETS -->
+      <section class="view" id="view-sheets" aria-labelledby="sheetsTitle" hidden>
+        <div class="page-head"><div><span class="eyebrow">PRINT · LABEL SHEETS</span><h1 id="sheetsTitle">The original Sheet Studio, unchanged.</h1><p>The tested M1 standalone build remains its own static folder. Edit cards, arrange pages and export Letter or A4 PDF/PNG/JPG at 100% size.</p></div><a class="btn btn-primary" href="../sheet-studio/" target="_blank" rel="noopener">Open Sheet Studio ↗</a></div>
+        <div class="panel sheets-panel">
+          <div class="sheets-mock" aria-hidden="true"><div class="mock-sheet"><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="mock-sheet"><span></span><span></span><span></span><span></span></div></div>
+          <div><span class="eyebrow">M1 HANDOFF · AWAITING REVIEW</span><h2>Standalone, offline and print-ready.</h2><p>Two original sample sheets, 27 browser checks, bounded untrusted-import validation and an artwork/icon host seam are already built. The physical 100% print measurement is the only check automation cannot complete.</p><ul class="check-list"><li>Static ZIP, review bundle and M1 report are in the handoff package.</li><li>All paths are relative so TOYO can mount it under a nested route.</li><li>This workspace links to it rather than changing the reviewed build.</li></ul></div>
+        </div>
+      </section>
+
+      <!-- PUBLISH -->
+      <section class="view" id="view-publish" aria-labelledby="publishTitle" hidden>
+        <div class="page-head"><div><span class="eyebrow">REVIEW · PUBLISH SAFELY</span><h1 id="publishTitle">Know exactly what you’re sending.</h1><p>Confirm the destination account, artwork, track order and card groups. Retries reuse one idempotency key and reconcile unknown outcomes.</p></div><span class="pill status-sim">SIMULATED PROVIDER</span></div>
+        <div class="notice notice-sim"><b>This is a local mock, not Yoto.</b> Accounts, playlists and results on this screen are invented. TOYO must supply its own OAuth/server integration before any live publishing can happen. <button type="button" class="text-link" id="btnProviderContract">View the provider contract</button></div>
+        <div id="publishApp" class="publish-layout"></div>
+      </section>
+
+      <!-- LIBRARY -->
+      <section class="view" id="view-library" aria-labelledby="libraryTitle" hidden>
+        <div class="page-head"><div><span class="eyebrow">DISCOVER · CONNECTED LIBRARIES</span><h1 id="libraryTitle">What’s available, on loan or on hold.</h1><p>A read-only availability view with explicit hand-offs to the provider’s own player or title page. No borrowed audio is captured or imported.</p></div><span class="pill status-sim">INVENTED RECORDS</span></div>
+        <div class="notice notice-sim"><b>No real availability is shown.</b> Every title, provider and status below is an original simulation. Official Hoopla/OverDrive access is still a TOYO decision and agreement.</div>
+        <div id="libraryApp" class="library-layout"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
+<dialog id="infoDialog" class="dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="icon-close" id="dialogClose" aria-label="Close">×</button></div><div id="dialogBody" class="dialog-body"></div></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
