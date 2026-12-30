@@ -217,5 +217,8 @@ The Python tests exercise the real Pillow/NumPy ladder, crop safety, preview,
 manifest hashes and unsafe input rejection offline. The Node tests exercise
 the Worker's HTTP contract, R2 staging cleanup, authentication, run/artifact
 mapping, streamed ZIP result, CORS and failure paths with a mocked GitHub API
-and R2. The real workflow is also intended to be smoke-tested through
-`workflow_dispatch` after pushing to the default branch.
+and R2. A real [workflow_dispatch smoke run](https://github.com/michaeljdraper22-sketch/michael-yoto-maker/actions/runs/52667619665)
+verified the checkout, Python setup, finisher and artifact upload on a hosted
+runner. The Worker source was then exercised locally against the real GitHub
+API for create → dispatch → poll → streamed ZIP. Cloudflare deployment and the
+live R2 binding are site-specific handoff steps, not pre-deployed by MYM.

@@ -138,10 +138,25 @@ TOYO's hosted feature stays focused and cheap to operate.
 
 ## Verification and sharing
 
-The offline tests validate both layers, and the workflow is smoke-tested
-through a real `workflow_dispatch` on the public repository after pushing.
-See the workflow run and artifact on the repository's Actions page; the direct
-handoff is this document plus the public repo.
+Verification done on 2026-12-29 against the public repository:
+
+- All **33 Python test modules** and all **5 JavaScript test scripts** pass,
+  including the new offline icon compute and Worker gateway tests.
+- A real [workflow_dispatch smoke run](https://github.com/michaeljdraper22-sketch/michael-yoto-maker/actions/runs/52667619665)
+  succeeded on a GitHub-hosted `ubuntu-latest` runner. Its artifact contained
+  eight 16×16 RGBA PNGs, `preview.png` and the hashed manifest.
+- The Worker code was also exercised in Node against the real GitHub API with
+  a temporary local CLI token (not written to the repo): it created a job,
+  dispatched [that compute run](https://github.com/michaeljdraper22-sketch/michael-yoto-maker/actions/runs/52667720393),
+  polled it from queued through completed, and streamed the 21,796-byte result
+  ZIP through the response. The token was removed from the process environment
+  afterward.
+- **Not claimed:** an actual Cloudflare deployment or live R2 binding, a
+  multi-user TOYO integration, or GPU-backed raw generation. Those are TOYO's
+  deployment steps or later phases described above.
+
+The direct handoff is this document plus the public repo. The workflow and
+preview are visible on the repository's Actions and docs pages.
 
 Suggested short note to the TOYO developer:
 
