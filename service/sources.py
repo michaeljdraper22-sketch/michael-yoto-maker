@@ -45,6 +45,7 @@ from . import abb as abb_client
 from . import config, debrid, mam as mam_client, youtube as youtube_client
 from . import epic as epic_client
 from . import libby as libby_client
+from . import spotify as spotify_client
 from . import stremio_source
 from .search_utils import (
     author_matches,
@@ -1765,7 +1766,7 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
     if not query:
         return {"query": query, "own": [], "accounts": [], "library": [],
                 "videos": [], "stremio": [], "epic": [], "youtube": None,
-                "errors": [], "field": field}
+                "spotify": None, "errors": [], "field": field}
 
     # A pasted AudioBookBay post link is an exact lookup, not a search:
     # ABB's title search cannot reach a typo'd slug, but the link can.
@@ -1785,6 +1786,37 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             result["field"] = field
             return result
 
+    # A pasted Spotify item link (track, audiobook, album, show, episode) is
+    # an exact lookup too: resolve it (including spotify.link shorts) into a
+    # Spotify result row so Capture can run from it.
+    if "spotify" in sources and spotify_client.looks_like_link(query):
+        link_errors: list[str] = []
+        try:
+            resolved = spotify_client.resolve_links(query, limit=limit)
+            rows = resolved.get("items") or []
+            for message in resolved.get("errors") or []:
+                link_errors.append(_error_line(
+                    "Spotify", spotify_client.SpotifyError(message)))
+        except Exception as exc:  # noqa: BLE001 - labelled for the panel
+            rows = []
+            link_errors.append(_error_line("Spotify", exc))
+        spotify_state = spotify_client.empty_state(query)
+        spotify_state["available"] = True
+        spotify_state["items"] = rows
+        spotify_state["total"] = len(rows)
+        spotify_state["link"] = True
+        try:
+            spotify_state["signedIn"] = bool(
+                spotify_client.login_status().get("signedIn"))
+        except Exception:
+            pass
+        return {
+            "query": query, "tried": [], "own": [], "accounts": [],
+            "library": [], "videos": [], "stremio": [], "epic": [],
+            "youtube": None, "hoopla": None, "spotify": spotify_state,
+            "errors": link_errors, "directLink": "spotify", "field": field,
+        }
+
     # A Libby / OverDrive URL copied or dragged from the Libby app or the
     # library website is an exact lookup too: resolve its title id (or its
     # embedded search query) instead of feeding the URL to every catalogue.
@@ -1800,7 +1832,8 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
             base = {
                 "query": query, "tried": [], "own": [], "accounts": [],
                 "library": [], "videos": [], "stremio": [], "epic": [],
-                "youtube": None, "hoopla": None, "errors": link_errors,
+                "youtube": None, "hoopla": None, "spotify": None,
+                "errors": link_errors,
                 "directLink": "libby", "field": field,
             }
             if link.get("query"):
@@ -1823,7 +1856,7 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
         base = {
             "query": query, "tried": [], "own": [], "accounts": [],
             "library": [], "videos": [], "stremio": [], "epic": [],
-            "youtube": yt_state, "hoopla": None, "errors": [],
+            "youtube": yt_state, "hoopla": None, "spotify": None, "errors": [],
             "directLink": "youtube", "field": field,
         }
         if not state.get("available"):
@@ -1847,6 +1880,7 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
     stremio_rows: list[dict] = []
     epic_rows: list[dict] = []
     youtube_state = None
+    spotify_state = None
     errors: list[str] = []
     tried: list[str] = []
 
@@ -1997,6 +2031,40 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
                 youtube_state["error"] = str(exc)
                 errors.append(_error_line("YouTube", exc))
 
+    # Spotify prefers the official Web API (Client Credentials) when a
+    # Client ID/Secret is configured. Without them, it falls back to the
+    # signed-in Spotify web player in the app's browser profile so search and
+    # capture work with just a Spotify login, the same way Hoopla does.
+    if "spotify" in sources:
+        try:
+            if spotify_client.configured():
+                spotify_state = spotify_client.search(
+                    query, limit=limit, field=field)
+            elif spotify_client.login_status().get("signedIn"):
+                spotify_state = spotify_client.web_search(
+                    query, limit=limit, field=field)
+            else:
+                spotify_state = spotify_client.search(
+                    query, limit=limit, field=field)
+            if not spotify_state.get("signedIn"):
+                spotify_state["signedIn"] = bool(
+                    spotify_client.login_status().get("signedIn"))
+        except Exception as exc:  # noqa: BLE001 - labelled for the panel
+            spotify_state = spotify_client.empty_state(query)
+            try:
+                spotify_state["signedIn"] = bool(
+                    spotify_client.login_status().get("signedIn"))
+            except Exception:
+                pass
+            errors.append(_error_line("Spotify", exc))
+        if spotify_state.get("items"):
+            for result in spotify_state["items"]:
+                result["score"] = round(_relevance(result, query, field), 1)
+            spotify_state["items"].sort(
+                key=lambda row: -row.get("score", 0))
+            spotify_state["items"] = spotify_state["items"][:limit]
+            spotify_state["total"] = len(spotify_state["items"])
+
     return {
         "query": query,
         "field": field,
@@ -2009,5 +2077,6 @@ def search(query: str, sources=("librivox", "archive", "youtube", "overdrive"),
         "epic": epic_rows,
         "youtube": youtube_state,
         "hoopla": hoopla_links(query) if "hoopla" in sources else None,
+        "spotify": spotify_state,
         "errors": errors,
     }

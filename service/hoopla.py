@@ -475,9 +475,15 @@ _PROFILE_IGNORE = {
 }
 
 
-def _copy_profile(src: Path, dest: Path) -> None:
+def _copy_profile(src: Path, dest: Path, *, provider: str = "") -> None:
     """Copy just enough of the signed-in profile for a headless browser."""
+    label = provider or "Hoopla"
     if not src.is_dir() or not (src / "Default").is_dir():
+        if provider:
+            raise HooplaError(
+                "Open %s sign-in and sign in there first — capture uses that signed-in session."
+                % label
+            )
         raise HooplaError(
             "Open Play in hoopla and sign in there first — capture uses that signed-in session."
         )
@@ -511,10 +517,16 @@ def _copy_profile(src: Path, dest: Path) -> None:
                         # fine; the cookie DB is the one file we need.
                         if rel_posix == "Default/Network" and name == "Cookies":
                             raise HooplaError(
-                                "Could not read hoopla's browser cookies — close the hoopla window and try again."
+                                "Could not read %s's browser cookies — close the %s window and try again."
+                                % (label.lower(), label.lower())
                             )
                     time.sleep(0.15 * (attempt + 1))
     if not copied_cookies and not (dest / "Default" / "Network" / "Cookies").exists():
+        if provider:
+            raise HooplaError(
+                "%s's browser profile has no saved session — open %s sign-in and sign in."
+                % (label, label)
+            )
         raise HooplaError("Hoopla's browser profile has no saved session — open Play in hoopla and sign in.")
 
 

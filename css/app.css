@@ -551,6 +551,7 @@
 .studio-view #toolbar{width:70px;flex-basis:70px}
 .studio-view .tool{width:58px}
 .studio-view #sidebar{width:318px;flex-basis:318px}
+.studio-view #topbar .btn{white-space:nowrap;flex-shrink:0}
 
 /* ------------------------------------------------------------------ */
 /* responsive                                                         */
@@ -707,4 +708,166 @@
   .atlas-actions{margin-left:0}
   .atlas-tools input{width:170px}
   .atlas-browser header{align-items:flex-start;flex-direction:column}
+}
+
+/* ------------------------------------------------------------------ */
+/* multi-sheet dock + export sheet picker                             */
+/* ------------------------------------------------------------------ */
+
+#sheetDock{
+  flex:0 0 auto;position:relative;z-index:12;background:var(--panel);
+  border-top:1px solid var(--line);box-shadow:0 -8px 22px rgba(0,0,0,.14);
+}
+.sheet-dock-bar{
+  height:31px;display:flex;align-items:center;gap:16px;padding:0 13px 0 14px;
+  border-bottom:1px solid var(--line-soft);
+}
+.sheet-dock-heading{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 auto}
+.sheet-dock-title{
+  display:flex;align-items:center;gap:7px;white-space:nowrap;
+  font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);
+}
+.sheet-dock-title b{
+  min-width:22px;height:19px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;
+  background:var(--panel-3);color:#d8dee8;font-size:10px;letter-spacing:0;font-variant-numeric:tabular-nums;
+}
+.sheet-dock-hint{font-size:10.5px;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-scrollctl{display:flex;align-items:center;gap:4px;flex:0 0 auto;width:min(270px,31vw)}
+.sheet-scrollbtn{
+  width:24px;height:24px;flex:0 0 24px;border-radius:6px;display:grid;place-items:center;
+  color:var(--muted);border:1px solid transparent;transition:background .12s,color .12s;
+}
+.sheet-scrollbtn svg{width:15px;height:15px}
+.sheet-scrollbtn:hover:not(:disabled){color:#fff;background:var(--panel-3);border-color:var(--line)}
+.sheet-scrollbtn:disabled{opacity:.26;cursor:default}
+#sheetScroll{flex:1 1 auto;min-width:66px;height:20px}
+#sheetScroll:disabled{opacity:.45;cursor:default}
+
+.sheet-dock-body{display:flex;align-items:stretch;gap:9px;padding:6px 12px 6px}
+.sheet-strip{
+  position:relative;flex:1 1 auto;min-width:0;display:flex;gap:8px;
+  overflow-x:auto;overflow-y:hidden;padding:1px 3px 4px;
+  scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#4a566a transparent;
+}
+.sheet-strip::-webkit-scrollbar{height:6px}
+.sheet-strip::-webkit-scrollbar-track{background:transparent}
+.sheet-strip::-webkit-scrollbar-thumb{background:#3a4454;border-radius:8px}
+.sheet-strip::-webkit-scrollbar-thumb:hover{background:#536178}
+.sheet-tab{
+  position:relative;flex:0 0 auto;height:72px;min-width:132px;max-width:178px;
+  display:flex;align-items:center;gap:9px;padding:6px 25px 6px 8px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel-2);
+  cursor:pointer;scroll-snap-align:start;outline:none;
+  transition:border-color .12s,background .12s,box-shadow .12s;
+}
+.sheet-tab:hover{border-color:#434e60;background:#1f242d}
+.sheet-tab:focus-visible{box-shadow:0 0 0 2px rgba(91,140,255,.78)}
+.sheet-tab.active{
+  border-color:var(--accent);
+  background:linear-gradient(112deg,rgba(255,176,32,.15),rgba(255,176,32,.045) 62%,var(--panel-2));
+  box-shadow:inset 0 0 0 1px rgba(255,176,32,.15);
+}
+.sheet-tab .sheet-thumb{
+  display:block;height:58px;width:auto;max-width:52px;flex:0 0 auto;
+  border-radius:3px;border:1px solid rgba(255,255,255,.22);background:#fff;
+  box-shadow:0 2px 7px rgba(0,0,0,.45);object-fit:contain;
+}
+.sheet-tab.active .sheet-thumb{border-color:rgba(255,210,122,.7);box-shadow:0 3px 9px rgba(0,0,0,.5),0 0 0 1px rgba(255,176,32,.22)}
+.sheet-tab-meta{display:flex;flex-direction:column;gap:3px;min-width:0;line-height:1.25}
+.sheet-tab-name{font-size:12px;font-weight:700;color:#d7deea;white-space:nowrap}
+.sheet-tab.active .sheet-tab-name{color:var(--accent)}
+.sheet-tab-sub{font-size:10px;font-weight:600;color:var(--muted-2);white-space:nowrap}
+.sheet-del{
+  position:absolute;right:5px;top:5px;width:20px;height:20px;border-radius:5px;
+  display:grid;place-items:center;color:var(--muted-2);opacity:.6;
+  border:1px solid transparent;transition:background .12s,color .12s,opacity .12s;
+}
+.sheet-del svg{width:12px;height:12px}
+.sheet-tab:hover .sheet-del,.sheet-tab:focus-within .sheet-del{opacity:1}
+.sheet-del:hover:not(:disabled){background:rgba(255,95,87,.14);border-color:rgba(255,95,87,.38);color:#ff918b}
+.sheet-del:disabled{opacity:.18;cursor:default}
+
+.sheet-add{
+  flex:0 0 auto;width:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  border:1px dashed rgba(255,176,32,.55);border-radius:10px;background:rgba(255,176,32,.055);
+  color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.1px;
+  transition:background .12s,border-color .12s,transform .06s;
+}
+.sheet-add-plus{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  background:var(--accent-soft);border:1px solid rgba(255,176,32,.32);
+}
+.sheet-add-plus svg{width:17px;height:17px}
+.sheet-add:hover:not(:disabled){background:rgba(255,176,32,.13);border-color:var(--accent)}
+.sheet-add:active:not(:disabled){transform:translateY(1px)}
+.sheet-add:disabled{opacity:.38;cursor:default;border-style:solid}
+
+.export-sheets-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:5px}
+.export-sheets-head .form-label{margin-bottom:0}
+.export-sheets-actions{display:flex;gap:2px}
+.export-sheets-actions button{
+  padding:3px 8px;border-radius:5px;color:#8fb0ff;font-size:10.5px;font-weight:700;
+}
+.export-sheets-actions button:hover{background:var(--blue-soft);color:#c5d7ff}
+.export-sheets{
+  display:flex;flex-direction:column;gap:5px;max-height:188px;overflow-y:auto;
+  padding:2px;scrollbar-width:thin;scrollbar-color:#445166 transparent;
+}
+.export-sheet-row{
+  display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:6px 9px;
+  border:1px solid var(--line);border-radius:8px;background:var(--panel-2);cursor:pointer;
+  transition:border-color .12s,background .12s;
+}
+.export-sheet-row:hover{border-color:#3f4b5d}
+.export-sheet-row.checked{border-color:rgba(255,176,32,.48);background:rgba(255,176,32,.065)}
+.export-sheet-row input{width:15px;height:15px;flex:0 0 15px;margin:0;accent-color:var(--accent);cursor:pointer}
+.export-sheet-thumb{
+  display:block;height:42px;width:auto;max-width:37px;flex:0 0 auto;object-fit:contain;
+  border-radius:3px;border:1px solid rgba(255,255,255,.24);background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.38);
+}
+.export-sheet-meta{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.3}
+.export-sheet-name{font-size:12px;font-weight:700;color:#d9e0eb;white-space:nowrap}
+.export-sheet-name em{
+  display:inline-block;margin-left:4px;font-style:normal;font-size:9px;font-weight:800;
+  letter-spacing:.55px;text-transform:uppercase;color:var(--accent);
+}
+.export-sheet-meta small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.export-sheets-note{font-size:10.5px;color:var(--muted-2);margin-top:4px}
+
+@media (max-width:1280px){
+  .sheet-dock-hint{display:none}
+  .studio-view #topbar{gap:9px}
+  .studio-view .proj-name{width:min(220px,24vw)}
+}
+@media (max-width:1120px){
+  .studio-view #topbar .zoomctl{display:none}
+  .studio-view #btnOpenAtlas{display:none}
+}
+@media (max-width:900px){
+  .sheet-dock-body{padding:6px 8px}
+  .sheet-add{width:88px}
+  .sheet-tab{min-width:120px}
+  .studio-view #btnNew,.studio-view #btnOpen,.studio-view #btnUndo,.studio-view #btnRedo{display:none}
+  .studio-view .save-state{display:none}
+  .studio-view .proj-name{width:min(190px,30vw)}
+}
+@media (max-width:640px){
+  .sheet-dock-bar{padding:0 8px;gap:8px}
+  .sheet-scrollctl{flex:1 1 auto;width:auto;max-width:220px}
+  .sheet-dock-title{font-size:9.5px;letter-spacing:.5px}
+  .sheet-add{width:54px;font-size:0;gap:0}
+  .sheet-add-plus{width:29px;height:29px}
+  .sheet-tab{min-width:108px;max-width:146px;padding-left:6px;gap:6px}
+}
+@media (max-height:720px) and (min-width:901px){
+  .sheet-tab{height:64px}
+  .sheet-tab .sheet-thumb{height:50px}
+  .sheet-dock-hint{display:none}
+}
+
+/* Keep transient notices above the sheet strip instead of covering tabs. */
+body[data-view="studio"] .toasts{bottom:174px}
+@media (max-height:720px){
+  body[data-view="studio"] .toasts{bottom:160px}
 }

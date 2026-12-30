@@ -79,6 +79,14 @@ DEFAULTS = {
     # The login is required for search and for every download; deviceId is
     # the stable per-install id Epic's own site keeps in localStorage.
     "epic": {"email": "", "password": "", "deviceId": "", "enabled": True},
+    # Spotify catalogue search uses the official Client Credentials flow.
+    # The secret stays server-side; no Spotify user password is ever stored.
+    "spotify": {
+        "clientId": "",
+        "clientSecret": "",
+        "market": "US",
+        "enabled": True,
+    },
     # Stremio film/TV catalogs. Addon URLs may embed the user's own
     # debrid keys, so they live here only and are never sent to the
     # browser. Empty = use the installed Stremio profile's addons.
@@ -99,6 +107,14 @@ DEFAULTS = {
         "jobsRootMoveFrom": "",
     },
     # Opt-in diagnostics. Reports are always redacted; see service/diagnostics.py.
+    "coverupgrade": {
+        "provider": "auto",
+        "geminiApiKey": "",
+        "geminiModel": "gemini-3.1-flash-image",
+        "typography": "auto",
+        "candidates": 1,
+        "imageSize": "2K",
+    },
     "diagnostics": {
         "enabled": False,
         "relayUrl": "",
@@ -440,6 +456,14 @@ def public_view() -> dict:
             "email": cfg["epic"].get("email", ""),
             "hasPassword": bool(cfg["epic"].get("password")),
             "enabled": bool(cfg["epic"].get("enabled", True)),
+        },
+        "spotify": {
+            "configured": bool(cfg["spotify"].get("clientId")
+                               and cfg["spotify"].get("clientSecret")),
+            "clientId": cfg["spotify"].get("clientId", ""),
+            "hasSecret": bool(cfg["spotify"].get("clientSecret")),
+            "market": cfg["spotify"].get("market", "US"),
+            "enabled": bool(cfg["spotify"].get("enabled", True)),
         },
         "stremio": {
             "enabled": bool(cfg["stremio"].get("enabled", True)),

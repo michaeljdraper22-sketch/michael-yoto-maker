@@ -38,9 +38,9 @@ _PHONE_KEY = ""
 sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from service import (appinfo, audio, config, coverlab, debrid, diagnostics,  # noqa: E402
+    from service import (appinfo, audio, config, coverlab, coverupgrade, debrid, diagnostics,  # noqa: E402
                          holdwatch, hoopla, iconlab, iconreview, jobs, libby, library,
-                         sources, stremio, yotolib, youtube, yoto)
+                         sources, spotify_capture, stremio, yotolib, youtube, yoto)
     from service.util import human_size  # noqa: E402
 except ImportError as exc:  # pragma: no cover - first-run experience
     print("\n  Michael Yoto Maker needs a few Python packages.\n")
@@ -134,7 +134,7 @@ def phone_review_link() -> str:
 # a Chrome app window so it still looks like part of the app: no tab strip, no
 # address bar, its own window on the left half.
 
-LIBRARY_WINDOW_HOSTS = ("hoopladigital.com",)
+LIBRARY_WINDOW_HOSTS = ("hoopladigital.com", "spotify.com")
 _LAST_WINDOW = {"when": 0.0}
 
 
@@ -272,7 +272,8 @@ def open_library_window(url: str) -> dict:
         creationflags=creation,
         close_fds=True,
     )
-    threading.Thread(target=_fit_new_window, args=("hoopla",), daemon=True).start()
+    hint = "spotify" if host == "spotify.com" or host.endswith(".spotify.com") else "hoopla"
+    threading.Thread(target=_fit_new_window, args=(hint,), daemon=True).start()
     return {"ok": True, "url": url}
 
 
@@ -481,6 +482,18 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(result, dict) and "__file__" in result:
                 return self.serve_file(result["__file__"], result.get("mime") or "application/octet-stream")
             return self.json(result)
+        if path == "/api/coverupgrade" or path.startswith("/api/coverupgrade/"):
+            try:
+                body = self.body_json() if method in ("POST", "PATCH", "PUT", "DELETE") else None
+                result = coverupgrade.dispatch(method, path, query, body)
+            except coverupgrade.CoverUpgradeError as exc:
+                return self.error(str(exc), exc.status)
+            except Exception as exc:
+                traceback.print_exc()
+                return self.error(f"Cover Upgrader action failed: {type(exc).__name__}: {exc}", 500)
+            if isinstance(result, dict) and "__file__" in result:
+                return self.serve_file(result["__file__"], result.get("mime") or "application/octet-stream")
+            return self.json(result)
         job_match = re.match(r"^/api/job/([A-Za-z0-9._-]+)(/.*)?$", path)
         library_match = re.match(r"^/api/library/([^/]+)(/.*)?$", path)
         yoto_card_match = re.match(r"^/api/yoto/card/([A-Za-z0-9._-]+)(/.*)?$", path)
@@ -636,7 +649,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/search" and method == "GET":
             text = (query.get("q") or [""])[0]
             source_list = (query.get("sources") or
-                           ["librivox,archive,youtube,abb,mam,stremio,epic,overdrive,hoopla"])[0]
+                           ["librivox,archive,youtube,spotify,abb,mam,stremio,epic,overdrive,hoopla"])[0]
             chosen = tuple(s.strip() for s in source_list.split(",") if s.strip())
             field = sources.normalize_search_field(
                 (query.get("field") or ["auto"])[0])
@@ -744,6 +757,30 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hoopla/capture/stop" and method == "POST":
             body = self.body_json()
             return self.json(hoopla.stop_capture(body.get("id") or ""))
+
+        if path == "/api/spotify/status" and method == "GET":
+            return self.json(spotify_capture.status())
+
+        if path == "/api/spotify/capture" and method == "POST":
+            body = self.body_json()
+            try:
+                state = spotify_capture.start_capture(
+                    body.get("id") or body.get("sourceId") or "",
+                    title=body.get("title") or "",
+                    author=body.get("author") or "",
+                    cover=body.get("cover") or "",
+                    deep_link=body.get("url") or body.get("deepLink") or "",
+                )
+            except spotify_capture.SpotifyCaptureError as exc:
+                return self.error(str(exc), 409)
+            return self.json(state)
+
+        if path == "/api/spotify/capture" and method == "GET":
+            return self.json(spotify_capture.capture_state((query.get("id") or [""])[0]))
+
+        if path == "/api/spotify/capture/stop" and method == "POST":
+            body = self.body_json()
+            return self.json(spotify_capture.stop_capture(body.get("id") or ""))
 
         if path == "/api/youtube/status" and method == "GET":
             # yt-dlp is a local runtime dependency; the panel asks once per
@@ -1542,7 +1579,7 @@ def _config_patch(body: dict) -> dict:
     patch: dict = {}
     for section in ("deepseek", "yoto", "archive", "options", "torbox",
                     "premiumize", "debrid", "abb", "mam", "youtube",
-                    "stremio", "epic"):
+                    "stremio", "epic", "spotify"):
         if isinstance(body.get(section), dict):
             patch[section] = body[section]
     diag_in = body.get("diagnostics")
@@ -1726,7 +1763,15 @@ def _stats() -> dict:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # On POSIX SO_REUSEADDR only shortens TIME_WAIT; on Windows it lets a
+    # second process share a live listening port.  Bind exclusively on Windows
+    # so a duplicate launch fails before touching the live instance's state.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def _legacy_redirect():
@@ -1753,17 +1798,19 @@ def main() -> int:
     diagnostics.setup()
     diagnostics.crumb("server startup")
     jobs.load_all()
-    iconlab.startup()
     mimetypes.add_type("font/woff2", ".woff2")
-    _legacy_redirect()
+    # Claim the actual listening socket *before* startup touches any managed
+    # pid/job/engine state.  A duplicate launch must fail here without
+    # interrupting the live instance's worker or rewriting its checkpoints.
     try:
         server = Server((HOST, PORT), Handler)
     except OSError as exc:
-        iconlab.shutdown()
         diagnostics.shutdown()
         print(f"\n  Port {PORT} is already in use ({exc}).")
         print("  Close the other Michael Yoto Maker window and try again.\n")
         return 1
+    iconlab.startup()
+    _legacy_redirect()
     log(f"listening on http://127.0.0.1:{PORT}/ (bind {HOST})")
     if HOST in ("0.0.0.0", "::"):
         link = phone_review_link()

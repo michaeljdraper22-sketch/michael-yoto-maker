@@ -224,12 +224,33 @@ class YotoClient:
     # -- low level ------------------------------------------------------
     def call(self, method: str, path: str, **kwargs) -> dict:
         url = path if path.startswith("http") else API_HOST + path
-        for attempt in range(2):
-            headers = dict(kwargs.pop("headers", {}) or {})
+        headers = dict(kwargs.pop("headers", {}) or {})
+        auth_retried = False
+        network_left = 4
+        while True:
             headers["Authorization"] = f"Bearer {self.token()}"
-            response = self.session.request(method, url, headers=headers, timeout=120, **kwargs)
-            if response.status_code == 401 and attempt == 0:
+            try:
+                response = self.session.request(method, url, headers=headers,
+                                                timeout=120, **kwargs)
+            except requests.RequestException as exc:
+                # Uploads are many tiny sequential calls; a single reset TLS
+                # connection should not abort a 100-chapter card.
+                if network_left <= 1:
+                    raise YotoError(f"{method} {path} failed: {exc}") from exc
+                network_left -= 1
+                time.sleep(1.5 * (5 - network_left))
+                continue
+            if response.status_code == 401 and not auth_retried:
+                auth_retried = True
                 self._refresh()
+                continue
+            if response.status_code == 429 and network_left > 1:
+                network_left -= 1
+                try:
+                    wait = float(response.headers.get("Retry-After") or 0)
+                except (TypeError, ValueError):
+                    wait = 0.0
+                time.sleep(max(wait, 1.5 * (5 - network_left)))
                 continue
             if response.status_code >= 400:
                 raise YotoError(
@@ -241,7 +262,6 @@ class YotoClient:
                 return response.json()
             except ValueError:
                 return {}
-        raise YotoError(f"{method} {path} failed")
 
     # -- the upload flow -----------------------------------------------
     def upload_track(self, path: str | Path, on_progress=None, should_stop=None) -> dict:
@@ -256,18 +276,32 @@ class YotoClient:
 
         mime = "audio/mp4" if path.suffix.lower() in (".m4a", ".m4b", ".aac") else "audio/mpeg"
         total = path.stat().st_size
-        with path.open("rb") as handle:
-            put = requests.put(
-                upload_url,
-                data=handle,
-                headers={
-                    "Content-Type": mime,
-                    "Content-Length": str(total),
-                },
-                timeout=300,
-            )
-        if put.status_code >= 400:
+        put = None
+        for put_attempt in range(4):
+            try:
+                with path.open("rb") as handle:
+                    put = requests.put(
+                        upload_url,
+                        data=handle,
+                        headers={
+                            "Content-Type": mime,
+                            "Content-Length": str(total),
+                        },
+                        timeout=300,
+                    )
+            except requests.RequestException as exc:
+                if put_attempt == 3:
+                    raise YotoError(f"Upload of {path.name} failed: {exc}") from exc
+                time.sleep(1.5 * (put_attempt + 1))
+                continue
+            if put.status_code < 400:
+                break
+            if put.status_code >= 500 and put_attempt < 3:
+                time.sleep(1.5 * (put_attempt + 1))
+                continue
             raise YotoError(f"Upload of {path.name} failed ({put.status_code}): {put.text[:300]}")
+        if put is None or put.status_code >= 400:
+            raise YotoError(f"Upload of {path.name} failed")
         if on_progress:
             on_progress(1.0)
 
@@ -440,12 +474,22 @@ def build_content_payload(title: str, cards: list[dict], manifest: dict,
 
     One card == one chapter group. Within a card, every track is its own
     chapter entry, which is what shows up as a numbered button on the player.
+
+    Chapter and track keys are positional IDs, so they must also sort in
+    playback order.  Yoto's own clients use zero-padded IDs ("01", "02", ...);
+    unpadded IDs such as "ch-1-10" sort between "ch-1-1" and "ch-1-2" and can
+    make a player/app that orders by key play a long card out of order.
     """
     chapters = []
     total_size = 0
     for card in cards:
-        for track in card.get("tracks", []):
-            number = track.get("number") or 1
+        card_tracks = card.get("tracks", [])
+        for track in card_tracks:
+            number = int(track.get("number") or 1)
+            chapter_key = positional_key("ch", card.get("index", 1), number,
+                                         len(card_tracks))
+            track_key = positional_key("tr", card.get("index", 1), number,
+                                       len(card_tracks))
             # A 16x16 pixel icon is what the player's screen shows while this
             # chapter plays. Tracks inherit the chapter icon, but sending it on
             # both is what the schema asks for and costs nothing.
@@ -453,12 +497,12 @@ def build_content_payload(title: str, cards: list[dict], manifest: dict,
             if track.get("iconMediaId"):
                 display = {"icon16x16": f"yoto:#{track['iconMediaId']}"}
             chapter = {
-                "key": f"ch-{card.get('index', 1)}-{number}",
+                "key": chapter_key,
                 "title": track.get("title") or f"Chapter {number}",
                 "overlayLabel": str(number),
                 "tracks": [
                     {
-                        "key": f"tr-{card.get('index', 1)}-{number}",
+                        "key": track_key,
                         "title": track.get("title") or f"Chapter {number}",
                         "trackUrl": f"yoto:#{track['sha']}",
                         "duration": int(round(track.get("duration") or 0)),
@@ -503,3 +547,13 @@ def build_content_payload(title: str, cards: list[dict], manifest: dict,
         "metadata": metadata,
     }
     return payload
+
+
+def positional_key(prefix: str, card_index, number: int, total: int) -> str:
+    """Return a Yoto chapter/track key whose lexical order is playback order.
+
+    Yoto caps a card at 100 tracks.  Two digits cover up to 99 entries; a
+    100-entry card gets three digits so 100 still sorts after 99.
+    """
+    width = max(2, len(str(max(1, int(total)))))
+    return f"{prefix}-{int(card_index)}-{int(number):0{width}d}"

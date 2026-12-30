@@ -7,7 +7,11 @@
 
   const S = {
     project: null,
+    sheets: [],
+    activeSheet: 0,
+    docId: null,
     selectedCard: 0,
+    selectedCards: [],
     selectedLayerId: null,
     tool: 'select',
     cropMode: false,
@@ -51,6 +55,15 @@
 
   function project() { return S.project; }
 
+  function documentName() {
+    return (S.sheets[S.activeSheet] && S.sheets[S.activeSheet].name) || (S.project && S.project.name) || 'Untitled sheet';
+  }
+
+  function documentPayload() {
+    if (!S.docId) S.docId = YM.uid('doc');
+    return YM.Sheets.makePayload(S.sheets, S.activeSheet, S.docId);
+  }
+
   function sel() {
     if (S.selectedCard == null || !S.project.cards[S.selectedCard]) return null;
     const card = S.project.cards[S.selectedCard];
@@ -63,12 +76,27 @@
     return s ? s.layer : null;
   }
 
+  /** All cards currently marked as a Ctrl-click selection, in click order. */
+  function selectedCardIndices() {
+    if (!S.project || S.selectedCard == null || !S.project.cards[S.selectedCard]) return [];
+    const valid = [];
+    for (const index of Array.isArray(S.selectedCards) ? S.selectedCards : []) {
+      if (Number.isInteger(index) && S.project.cards[index] && !valid.includes(index)) valid.push(index);
+    }
+    // A direct selectedCard assignment starts a fresh single-card selection.
+    if (!valid.includes(S.selectedCard)) return [S.selectedCard];
+    return valid;
+  }
+
   function cardRect(i) { return YM.cardRect(S.project, i); }
 
   function pageRect() { return YM.pageRect(S.project); }
 
   function ensureSelection() {
-    if (S.selectedCard == null || S.selectedCard >= S.project.cards.length) S.selectedCard = 0;
+    if (S.selectedCard == null || S.selectedCard >= S.project.cards.length) {
+      S.selectedCard = S.project.cards.length ? 0 : null;
+    }
+    S.selectedCards = selectedCardIndices();
     if (S.selectedLayerId) {
       const found = YM.findLayer(S.project, S.selectedLayerId);
       if (!found) S.selectedLayerId = null;
@@ -121,7 +149,7 @@
   async function flushAutosave() {
     S.saveTimer = null;
     try {
-      const res = await YM.Storage.save('autosave', { savedAt: new Date().toISOString(), project: S.project });
+      const res = await YM.Storage.save('autosave', documentPayload());
       if (res) {
         S.hasAutosaved = true;
         setSaveState('Saved', '');
@@ -137,7 +165,126 @@
     S.project.updatedAt = new Date().toISOString();
     scheduleAutosave();
     requestRender();
+    if (YM.UI && YM.UI.scheduleSheetDockSync) YM.UI.scheduleSheetDockSync();
     if (!opts.noStatus && YM.UI) YM.UI.updateStatus();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* multi-sheet document                                                */
+  /* ------------------------------------------------------------------ */
+
+  function resetActiveHistory() {
+    S.history = [];
+    S.redoStack = [];
+    S.hi = -1;
+  }
+
+  /**
+   * Make one page in S.sheets active. Undo/redo and zoom are per-page, so
+   * switching pages starts a fresh editing session on the chosen page.
+   */
+  function activateSheet(index, opts = {}) {
+    if (!Number.isInteger(index) || index < 0 || index >= S.sheets.length) return false;
+    S.activeSheet = index;
+    S.project = S.sheets[index];
+    S.selectedCard = 0;
+    S.selectedCards = S.project.cards.length ? [0] : [];
+    S.selectedLayerId = null;
+    S.cropMode = false;
+    S.editingText = null;
+    S.hoverCard = null;
+    S.hoverLayerId = null;
+    resetActiveHistory();
+    if (!opts.keepZoom) {
+      S.view.zoom = 1;
+      S.view.panX = 0;
+      S.view.panY = 0;
+    }
+    updateAtlasBar();
+    if (YM.UI) {
+      YM.UI.setProjectName(S.project.name);
+      // Refresh in place when the tab count is unchanged (switching pages or
+      // dragging the page slider), so the pointer never loses its slider.
+      YM.UI.refreshSheetDock({ activeOnly: true });
+      YM.UI.buildCardNav();
+      YM.UI.buildInspector();
+      YM.UI.updateHistoryButtons();
+      YM.UI.updateStatus();
+      if (YM.UI.scrollSheetIntoView) YM.UI.scrollSheetIntoView(index);
+    }
+    commit();
+    requestRender();
+    return true;
+  }
+
+  function switchSheet(index, opts = {}) {
+    if (!Number.isInteger(index) || index < 0 || index >= S.sheets.length) return false;
+    if (index === S.activeSheet) {
+      if (opts.focusTab && YM.UI && YM.UI.focusSheetTab) YM.UI.focusSheetTab(index);
+      return false;
+    }
+    const ok = activateSheet(index);
+    if (ok && opts.focusTab && YM.UI && YM.UI.focusSheetTab) YM.UI.focusSheetTab(index);
+    return ok;
+  }
+
+  function addSheet() {
+    if (S.sheets.length >= YM.Sheets.MAX_SHEETS) {
+      YM.toast(`This project is at the ${YM.Sheets.MAX_SHEETS}-sheet limit`, '', 2600);
+      return false;
+    }
+    const name = documentName();
+    const blank = YM.Sheets.newBlank(name, S.project);
+    S.sheets.push(blank);
+    const index = S.sheets.length - 1;
+    activateSheet(index);
+    const cards = blank.cards.length;
+    YM.toast(`Added Sheet ${index + 1} · blank ${cards}-card page`, 'good', 1800, 'sheet-add');
+    return true;
+  }
+
+  function deleteSheet(index, opts = {}) {
+    if (S.sheets.length <= 1) {
+      YM.toast('Keep at least one sheet in the project');
+      return false;
+    }
+    if (!Number.isInteger(index) || index < 0 || index >= S.sheets.length) return false;
+    const sheet = S.sheets[index];
+    const designs = YM.Sheets.countDesigns(sheet);
+    if (designs > 0 && opts.confirm !== false) {
+      const ok = confirm(`Delete Sheet ${index + 1}? It has ${designs} designed card${designs === 1 ? '' : 's'}. This cannot be undone.`);
+      if (!ok) return false;
+    }
+    const wasActive = index === S.activeSheet;
+    const nextIndex = Math.min(index, S.sheets.length - 2);
+    S.sheets.splice(index, 1);
+    if (wasActive) {
+      activateSheet(nextIndex);
+    } else {
+      if (index < S.activeSheet) S.activeSheet -= 1;
+      S.project = S.sheets[S.activeSheet];
+      if (YM.UI) {
+        YM.UI.buildSheetDock();
+        YM.UI.updateStatus();
+      }
+      commit();
+    }
+    YM.toast(`Deleted Sheet ${index + 1}`, '', 1800, 'sheet-delete');
+    return true;
+  }
+
+  /** Rename the project (the name is shared by every sheet and export). */
+  function renameDocument(rawName, opts = {}) {
+    const name = String(rawName == null ? '' : rawName).trim().slice(0, 160) || 'Untitled sheet';
+    if (opts.history !== false) pushHistory();
+    S.sheets.forEach((sheet) => { sheet.name = name; });
+    if (S.project) {
+      S.project.name = name;
+      S.project.updatedAt = new Date().toISOString();
+    }
+    if (YM.UI) YM.UI.setProjectName(name);
+    commit();
+    return name;
   }
 
   /* ------------------------------------------------------------------ */
@@ -151,10 +298,18 @@
     }
     if (i == null || i < 0 || i >= S.project.cards.length) {
       S.selectedCard = null;
+      S.selectedCards = [];
       S.selectedLayerId = null;
       S.cropMode = false;
     } else {
       S.selectedCard = i;
+      if (Array.isArray(opts.cardSelection)) {
+        S.selectedCards = opts.cardSelection.filter((index) => S.project.cards[index]).slice();
+      } else if (!opts.preserveCards) {
+        S.selectedCards = [i];
+      } else if (!(S.selectedCards || []).includes(i)) {
+        S.selectedCards = [i];
+      }
       if (!opts.keepLayer) S.selectedLayerId = null;
       S.cropMode = false;
     }
@@ -166,6 +321,17 @@
       }
     }
     requestRender();
+  }
+
+  /**
+   * Ctrl-click builds a two-card pair. Re-clicking a picked card keeps the
+   * pair and makes that card active; picking a third drops the oldest pick.
+   * Plain click resets to one card, Esc or clicking off the sheet clears it.
+   */
+  function toggleCardSelection(i) {
+    if (!S.project || i == null || !S.project.cards[i]) return;
+    const others = selectedCardIndices().filter((index) => index !== i);
+    selectCard(i, { cardSelection: others.concat(i).slice(-2) });
   }
 
   function selectLayer(id, opts = {}) {
@@ -292,6 +458,7 @@
     if (S.selectedCard != null) {
       R.drawSelection(ctx, S.project, {
         selectedCard: S.selectedCard,
+        selectedCards: selectedCardIndices(),
         selectedLayerId: S.selectedLayerId,
         hoverCard: S.hoverCard,
         cropMode: S.cropMode,
@@ -381,7 +548,8 @@
     ta.style.textTransform = layer.uppercase ? 'uppercase' : 'none';
     ta.style.textDecoration = layer.underline ? 'underline' : 'none';
     ta.style.color = layer.color || '#fff';
-    ta.style.background = layer.bgColor || 'rgba(8,10,15,.10)';
+    // Keep the editor WYSIWYG: no dark selection tint behind plain text.
+    ta.style.background = layer.bgColor || 'transparent';
     const sw = layer.strokeWidth > 0 && layer.strokeColor ? layer.strokeWidth * ppmm : 0;
     ta.style.webkitTextStroke = sw ? `${sw}px ${layer.strokeColor}` : '0';
     ta.style.textShadow = layer.shadow
@@ -395,7 +563,10 @@
     if (!found) return;
     S.editingText = { layerId, cardIndex: found.cardIndex };
     selectLayer(layerId, { silent: true });
-    if (found.cardIndex !== S.selectedCard) S.selectedCard = found.cardIndex;
+    if (found.cardIndex !== S.selectedCard) {
+      S.selectedCard = found.cardIndex;
+      S.selectedCards = [found.cardIndex];
+    }
     const ta = document.getElementById('textEditor');
     R.layoutText(ctx, found.layer);
     requestRender();
@@ -460,6 +631,7 @@
     layer.y = (S.project.card.height - layer.h) / 2;
     s.card.layers.push(layer);
     S.selectedCard = s.cardIndex;
+    S.selectedCards = [s.cardIndex];
     S.selectedLayerId = layer.id;
     S.tool = 'select';
     if (YM.UI) YM.UI.setTool('select');
@@ -477,6 +649,7 @@
     pushHistory();
     const layer = YM.newShapeLayer(S.project, shape || 'rect');
     s.card.layers.push(layer);
+    S.selectedCards = [s.cardIndex];
     S.selectedLayerId = layer.id;
     S.tool = 'select';
     if (YM.UI) YM.UI.setTool('select');
@@ -696,30 +869,34 @@
     YM.toast(`Filled ${empties.length} card${empties.length === 1 ? '' : 's'}`);
   }
 
-  function duplicateToNextEmpty() {
+  /**
+   * Duplicate the selected card's complete design into the explicitly chosen
+   * empty card, or the closest empty card if none was Ctrl-clicked. The copy
+   * becomes selected and every layer gets a fresh ID so editing the back
+   * cannot change the front.
+   */
+  function duplicateCard() {
     const s = sel();
     if (!s) return;
-    let target = -1;
-    for (let k = 1; k <= S.project.cards.length; k++) {
-      const idx = (s.cardIndex + k) % S.project.cards.length;
-      if (!YM.hasContent(S.project.cards[idx])) { target = idx; break; }
+    const plan = YM.resolveCardDuplicate(S.project, s.cardIndex, selectedCardIndices());
+    if (plan.source < 0) {
+      YM.toast('This card is empty — add something before duplicating');
+      return;
     }
+    const target = plan.target;
     if (target < 0) {
-      YM.toast('Every card already has a design');
+      YM.toast('No empty sticker spaces left — clear a card to make room');
       return;
     }
     pushHistory();
     const dest = S.project.cards[target];
-    dest.bg = s.card.bg;
-    dest.layers = s.card.layers.map((l) => {
-      const copy = YM.clone(l);
-      copy.id = YM.uid(copy.type === 'text' ? 'txt' : copy.type === 'image' ? 'img' : 'shp');
-      return copy;
-    });
+    const copy = YM.cloneCard(S.project.cards[plan.source]);
+    copy.id = dest.id;
+    S.project.cards[target] = copy;
     selectCard(target);
     commit();
     if (YM.UI) { YM.UI.buildCardNav(); YM.UI.buildInspector(); }
-    YM.toast('Copied to next empty card');
+    YM.toast(`Duplicated card ${plan.source + 1} into card ${target + 1}`);
   }
 
   /* ------------------------------------------------------------------ */
@@ -793,6 +970,7 @@
       S.cropMode = false;
       added++;
     }
+    if (S.selectedCard != null) S.selectedCards = [S.selectedCard];
     commit();
     if (YM.UI) { YM.UI.buildCardNav(); YM.UI.buildInspector(); }
     YM.toast(`Added ${added} image${added === 1 ? '' : 's'}`);
@@ -954,6 +1132,12 @@
     const p = pagePoint(e.clientX, e.clientY);
     const cardIndex = cardAt(p);
 
+    if (cardIndex != null && (e.ctrlKey || e.metaKey) && S.tool === 'select') {
+      e.preventDefault();
+      toggleCardSelection(cardIndex);
+      return;
+    }
+
     if (S.tool === 'text') {
       if (cardIndex != null) {
         selectCard(cardIndex);
@@ -989,6 +1173,10 @@
 
     if (cardIndex != null) {
       const hit = layerAt(cardIndex, p);
+      // A plain click on either card of a Ctrl-click pair picks just that card.
+      if (selectedCardIndices().length > 1) {
+        selectCard(cardIndex, { keepLayer: true, silent: true });
+      }
       if (hit) {
         if (S.selectedCard !== cardIndex) {
           selectCard(cardIndex, { keepLayer: true, silent: true });
@@ -1260,7 +1448,12 @@
         return;
       }
       if (k === 'y') { e.preventDefault(); redo(); return; }
-      if (k === 's') { e.preventDefault(); saveFile(); return; }
+      if (k === 's') {
+        e.preventDefault();
+        if (e.shiftKey) saveFile();
+        else YM.UI.openExport();
+        return;
+      }
       if (k === 'd') { e.preventDefault(); duplicateLayer(); return; }
       if (k === 'c') { e.preventDefault(); copySelected(); return; }
       if (k === 'v') { /* let the paste event handle images */ return; }
@@ -1373,11 +1566,17 @@
   }
 
   function restoreHistory(snap) {
+    const name = snap.name || documentName();
     S.project = YM.clone(snap);
+    S.sheets[S.activeSheet] = S.project;
+    // The project name is shared by all sheets. Undoing/redoing a rename (or a
+    // library design that named an untitled sheet) keeps every page in sync.
+    S.sheets.forEach((sheet) => { sheet.name = name; });
     YM.applyLayout(S.project);
     ensureSelection();
     commit({ noStatus: true });
     if (YM.UI) {
+      YM.UI.setProjectName(name);
       YM.UI.buildInspector();
       YM.UI.buildCardNav();
       YM.UI.updateHistoryButtons();
@@ -1420,15 +1619,11 @@
   /* ------------------------------------------------------------------ */
 
   function saveFile() {
-    const payload = {
-      app: 'michael-yoto-maker',
-      version: 1,
-      savedAt: new Date().toISOString(),
-      project: S.project,
-    };
+    const payload = documentPayload();
+    const count = S.sheets.length;
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    YM.download(YM.Export.safeName(S.project.name) + '.mym', blob);
-    YM.toast('Project saved', 'good');
+    YM.download(YM.Export.safeName(documentName()) + '.mym', blob);
+    YM.toast(count > 1 ? `Backup saved · all ${count} sheets` : 'Backup saved', 'good');
     flushAutosave();
   }
 
@@ -1460,40 +1655,93 @@
       return card;
     });
     p.name = p.name || 'Untitled sheet';
+    p.id = p.id || YM.uid('sheet');
     YM.applyLayout(p);
     return p;
   }
 
+  /**
+   * Accept old single-sheet autosaves/backups and v2 documents containing
+   * `sheets`. The active page index is clamped so a trimmed file still opens.
+   */
+  function normalizeDocument(data) {
+    if (!data || typeof data !== 'object') throw new Error('Not a project');
+    if (Array.isArray(data.sheets) && data.sheets.length) {
+      const sheets = data.sheets.map(normalizeProject);
+      const activeSheet = YM.clamp(Math.round(Number(data.activeSheet) || 0), 0, sheets.length - 1);
+      const name = String(data.name || sheets[activeSheet].name || 'Untitled sheet').trim().slice(0, 160) || 'Untitled sheet';
+      sheets.forEach((sheet) => { sheet.name = name; });
+      return {
+        sheets,
+        activeSheet,
+        docId: data.docId || YM.uid('doc'),
+        name,
+        multi: true,
+      };
+    }
+    const raw = data.project && typeof data.project === 'object' ? data.project : data;
+    const sheet = normalizeProject(raw);
+    return {
+      sheets: [sheet],
+      activeSheet: 0,
+      docId: (data && data.docId) || YM.uid('doc'),
+      name: sheet.name,
+      multi: false,
+    };
+  }
+
   function loadProjectObj(data, opts = {}) {
-    let p;
+    let doc;
     try {
-      p = normalizeProject(data);
+      doc = normalizeDocument(data);
     } catch (e) {
       YM.toast('That file is not a Michael Yoto Maker project', 'err');
       return false;
     }
-    S.project = p;
+    S.sheets = doc.sheets;
+    S.activeSheet = doc.activeSheet;
+    S.docId = doc.docId;
+    S.project = S.sheets[S.activeSheet];
     S.selectedCard = 0;
+    S.selectedCards = S.project.cards.length ? [0] : [];
     S.selectedLayerId = null;
     S.cropMode = false;
     S.editingText = null;
-    S.history = [];
-    S.redoStack = [];
-    S.hi = -1;
+    resetActiveHistory();
     S.view.zoom = 1;
     S.view.panX = 0;
     S.view.panY = 0;
     updateAtlasBar();
     if (YM.UI) {
-      YM.UI.setProjectName(p.name);
+      YM.UI.setProjectName(doc.name);
+      YM.UI.buildSheetDock();
       YM.UI.buildCardNav();
       YM.UI.buildInspector();
       YM.UI.updateHistoryButtons();
       YM.UI.updateStatus();
+      if (YM.UI.scrollSheetIntoView) YM.UI.scrollSheetIntoView(S.activeSheet);
     }
     commit();
     requestRender();
-    if (!opts.silentToast) YM.toast('Project loaded', 'good');
+    // Image layers decode asynchronously. If they arrive after the first frame
+    // (common when opening a .mym with embedded data-URL artwork), ask for one
+    // more paint so the canvas does not stay blank until the user clicks/zooms.
+    try {
+      const pending = [];
+      for (const sheet of S.sheets || []) {
+        for (const card of sheet.cards || []) {
+          for (const layer of card.layers || []) {
+            if (layer && layer.type === 'image' && layer.src) pending.push(YM.ensureImage(layer.src));
+          }
+        }
+      }
+      if (pending.length) {
+        Promise.allSettled(pending).then(() => {
+          if (S.sheets === doc.sheets) requestRender();
+        });
+      }
+    } catch (e) { /* decorative repaint only */ }
+    if (!opts.silentToast) YM.toast(S.sheets.length > 1 ? `Project loaded · ${S.sheets.length} sheets` : 'Project loaded', 'good');
     return true;
   }
 
@@ -1501,16 +1749,16 @@
     try {
       const text = await YM.readFileAsText(file);
       const data = JSON.parse(text);
-      const projectData = data && data.project ? data.project : data;
-      loadProjectObj(projectData);
+      loadProjectObj(data);
     } catch (e) {
       YM.toast('Could not open that file', 'err');
     }
   }
 
   function newProject(patch = {}) {
-    if (S.project && S.project.cards.some((c) => YM.hasContent(c))) {
-      if (!confirm('Start a new sheet? Any unsaved changes in the current sheet will be lost (your autosave will be replaced).')) return false;
+    if (YM.Sheets.documentHasDesigns(S.sheets)) {
+      const many = S.sheets.length > 1 ? ` all ${S.sheets.length} sheets` : ' the current sheet';
+      if (!confirm(`Start a new project with one blank sheet? Any unsaved changes in${many} will be lost (your autosave will be replaced).`)) return false;
     }
     const base = YM.newProject({
       pagePreset: patch.pagePreset || (S.project ? S.project.page.preset : 'letter'),
@@ -1529,7 +1777,7 @@
     base.layout.rows = 1;
     YM.applyLayout(base);
     loadProjectObj(base, { silentToast: true });
-    YM.toast('New sheet created');
+    YM.toast('New project created');
     return true;
   }
 
@@ -1689,14 +1937,22 @@
     closeContextMenu();
     const p = pagePoint(e.clientX, e.clientY);
     const ci = cardAt(p);
-    const hit = ci == null ? null : layerAt(ci, p);
+    const selectedBefore = selectedCardIndices();
+    const cardIsPaired = ci != null && selectedBefore.length > 1 && selectedBefore.includes(ci);
+    let hit = ci == null ? null : layerAt(ci, p);
 
     // Right-clicking a card selects it (and the layer under the cursor) so the
-    // menu always acts on what the user pointed at.
+    // menu always acts on what the user pointed at. When the card belongs to a
+    // Ctrl-click pair, keep the pair and make the right-clicked card active.
     if (ci != null) {
-      if (hit) selectCard(ci, { keepLayer: true, silent: true });
-      else selectCard(ci, { silent: true });
-      if (hit && S.selectedLayerId !== hit.id) selectLayer(hit.id, { silent: true });
+      if (cardIsPaired) {
+        selectCard(ci, { preserveCards: true, silent: true });
+        hit = null;
+      } else {
+        if (hit) selectCard(ci, { keepLayer: true, silent: true });
+        else selectCard(ci, { silent: true });
+        if (hit && S.selectedLayerId !== hit.id) selectLayer(hit.id, { silent: true });
+      }
       if (YM.UI) { YM.UI.buildCardNav(); YM.UI.buildInspector(); YM.UI.updateStatus(); }
     }
 
@@ -1709,12 +1965,19 @@
     if (s && S.clipboardCard) {
       menu.appendChild(ctxItem('Paste card design', '', pasteCard));
     }
+    if (s) {
+      const selection = selectedCardIndices();
+      const plan = YM.resolveCardDuplicate(S.project, s.cardIndex, selection);
+      const explicitlyPicked = plan.source >= 0 && plan.target >= 0 && plan.target !== plan.source && selection.includes(plan.target);
+      const hint = plan.source < 0 ? 'Empty card' : plan.target < 0 ? 'Sheet full' : explicitlyPicked ? `to card ${plan.target + 1}` : '';
+      menu.appendChild(ctxItem('Duplicate card', hint, duplicateCard));
+    }
     menu.appendChild(ctxSep());
 
     if (s && s.layer) {
       const layer = s.layer;
       menu.appendChild(ctxItem('Copy layer', 'Ctrl+C', copySelected));
-      menu.appendChild(ctxItem('Duplicate', 'Ctrl+D', duplicateLayer));
+      menu.appendChild(ctxItem('Duplicate layer', 'Ctrl+D', duplicateLayer));
       if (layer.type === 'text') {
         menu.appendChild(ctxItem('Edit text', 'Double-click', () => startTextEdit(layer.id)));
       }
@@ -1861,6 +2124,7 @@
     // top bar
     document.getElementById('btnUndo').addEventListener('click', undo);
     document.getElementById('btnRedo').addEventListener('click', redo);
+    document.getElementById('btnDuplicateCard').addEventListener('click', duplicateCard);
     document.getElementById('btnZoomIn').addEventListener('click', () => {
       const r = wrap.getBoundingClientRect();
       zoomAt(S.view.zoom * 1.25, r.left + r.width / 2, r.top + r.height / 2);
@@ -1899,11 +2163,13 @@
 
     const nameInput = document.getElementById('projectName');
     nameInput.addEventListener('change', () => {
-      pushHistory();
-      S.project.name = nameInput.value.trim() || 'Untitled sheet';
-      nameInput.value = S.project.name;
-      document.title = S.project.name + ' — Michael Yoto Maker';
-      commit();
+      const current = documentName();
+      const next = nameInput.value.trim().slice(0, 160) || 'Untitled sheet';
+      if (next === current) {
+        nameInput.value = current;
+        return;
+      }
+      renameDocument(next);
     });
     nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
 
@@ -2012,7 +2278,7 @@
     window.addEventListener('beforeunload', () => {
       if (S.saveTimer) {
         clearTimeout(S.saveTimer);
-        YM.Storage.save('autosave', { savedAt: new Date().toISOString(), project: S.project });
+        YM.Storage.save('autosave', documentPayload());
       }
     });
   }
@@ -2134,6 +2400,7 @@
         overlay.remove();
         if (await openCoverAtlasPage(e.page)) {
           S.selectedCard = e.ci;
+          S.selectedCards = [e.ci];
           S.selectedLayerId = null;
           if (YM.UI) {
             YM.UI.buildCardNav();
@@ -2170,46 +2437,61 @@
     const atlas = await loadAtlasBundle();
     let loadedAtlas = false;
     let restored = null;
+    let restoredKind = null;
     try {
       const saved = await YM.Storage.load('autosave');
-      if (saved && saved.project) restored = saved.project;
+      if (saved && (saved.project || (Array.isArray(saved.sheets) && saved.sheets.length))) restored = saved;
     } catch (e) { /* ignore */ }
 
     if (restored) {
       try {
-        S.project = normalizeProject(restored);
-        YM.UI.setProjectName(S.project.name);
+        const doc = normalizeDocument(restored);
+        S.sheets = doc.sheets;
+        S.activeSheet = doc.activeSheet;
+        S.docId = doc.docId;
+        S.project = S.sheets[S.activeSheet];
+        restoredKind = doc.multi ? 'document' : 'single';
+        YM.UI.setProjectName(doc.name);
       } catch (e) {
-        S.project = YM.newProject();
+        restored = null;
       }
-      // First run: replace an empty starter sheet with the bundled Book Cover
-      // Atlas. A saved atlas page (including any edits) is restored as usual.
-      if (atlas && !S.project._atlas && !S.project.cards.some((c) => YM.hasContent(c))) {
-        const raw = YM.clone(atlas.pages[0]);
-        raw._atlas = { page: 1, total: atlas.pages.length, title: atlas.title, count: atlas.count };
-        S.project = normalizeProject(raw);
-        YM.UI.setProjectName(S.project.name);
-        loadedAtlas = true;
-      }
-    } else {
+    }
+
+    if (!S.project) {
       S.project = YM.newProject();
+      S.sheets = [S.project];
+      S.activeSheet = 0;
+      S.docId = YM.uid('doc');
+      YM.UI.setProjectName(S.project.name);
       if (atlas) {
         const raw = YM.clone(atlas.pages[0]);
         raw._atlas = { page: 1, total: atlas.pages.length, title: atlas.title, count: atlas.count };
         S.project = normalizeProject(raw);
+        S.sheets = [S.project];
         YM.UI.setProjectName(S.project.name);
         loadedAtlas = true;
       }
+    } else if (restoredKind === 'single' && atlas && !S.project._atlas && !YM.Sheets.documentHasDesigns(S.sheets)) {
+      // First run: replace an empty legacy starter sheet with the bundled Book
+      // Cover Atlas. A v2 document is never replaced, even if every page is
+      // blank, because the user may have deliberately made blank sheets.
+      const raw = YM.clone(atlas.pages[0]);
+      raw._atlas = { page: 1, total: atlas.pages.length, title: atlas.title, count: atlas.count };
+      S.project = normalizeProject(raw);
+      S.sheets = [S.project];
+      S.activeSheet = 0;
+      YM.UI.setProjectName(S.project.name);
+      loadedAtlas = true;
     }
 
     S.selectedCard = 0;
-    S.history = [];
-    S.redoStack = [];
-    S.hi = -1;
+    S.selectedCards = S.project.cards.length ? [0] : [];
+    resetActiveHistory();
     S.initialized = true;
     updateAtlasBar();
     if (YM.UI) {
       YM.UI.syncToggles();
+      YM.UI.buildSheetDock();
       YM.UI.buildCardNav();
       YM.UI.buildInspector();
       YM.UI.updateHistoryButtons();
@@ -2220,7 +2502,7 @@
       YM.toast(`Book Cover Atlas ready · ${atlas.count} covers on ${atlas.pages.length} sheets`, 'good', 3000);
       if (S.saveTimer) clearTimeout(S.saveTimer);
       flushAutosave();
-    } else if (restored) YM.toast('Restored your last sheet', 'good', 1600);
+    } else if (restored) YM.toast(S.sheets.length > 1 ? `Restored your project · ${S.sheets.length} sheets` : 'Restored your last sheet', 'good', 1600);
   };
 
   App.commit = commit;
@@ -2228,6 +2510,8 @@
   App.pushHistory = pushHistory;
   App.historyOnce = historyOnce;
   App.selectCard = selectCard;
+  App.selectedCardIndices = selectedCardIndices;
+  App.toggleCardSelection = toggleCardSelection;
   App.selectLayer = selectLayer;
   App.getSel = sel;
   App.setLayerProp = setLayerProp;
@@ -2247,7 +2531,9 @@
   App.copyCard = copyCard;
   App.pasteCard = pasteCard;
   App.applyToEmptyCards = applyToEmptyCards;
-  App.duplicateToNextEmpty = duplicateToNextEmpty;
+  App.duplicateCard = duplicateCard;
+  // Keep the old studio action available for callers that still use its name.
+  App.duplicateToNextEmpty = duplicateCard;
   App.addImages = addImages;
   App.pickImage = pickImage;
   App.replaceImage = replaceImage;
@@ -2269,6 +2555,13 @@
   App.loadProjectObj = loadProjectObj;
   App.newProject = newProject;
   App.applyPageSetup = applyPageSetup;
+  App.switchSheet = switchSheet;
+  App.addSheet = addSheet;
+  App.deleteSheet = deleteSheet;
+  App.renameDocument = renameDocument;
+  App.documentPayload = documentPayload;
+  App.documentName = documentName;
+  App.normalizeDocument = normalizeDocument;
   App.loadSavedFonts = loadSavedFonts;
   App.ensureCardVisible = ensureCardVisible;
   App.flushAutosave = flushAutosave;
@@ -2283,6 +2576,10 @@
   // has to be measured again before it paints.
   App.activateStudio = function () {
     resizeCanvas();
+    if (YM.UI) {
+      if (YM.UI.refreshSheetDock) YM.UI.refreshSheetDock();
+      if (YM.UI.scrollSheetIntoView) YM.UI.scrollSheetIntoView(S.activeSheet);
+    }
     render();
     updateZoomLabel();
   };

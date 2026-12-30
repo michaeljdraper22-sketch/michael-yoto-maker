@@ -24,9 +24,12 @@
     hoopla: undefined,
     hooplaCaptureAvailable: true,
     hooplaCaptures: {},
+    spotifyCaptures: {},
+    spotifyCapturePolling: {},
     capturePolling: {},
     libbyDownloads: [],
     loading: false,
+    resolvingLinks: false,
     error: '',
     jobs: [],
     config: null,
@@ -58,6 +61,7 @@
     librivox: 'LibriVox',
     archive: 'Internet Archive',
     youtube: 'YouTube',
+    spotify: 'Spotify',
     abb: 'AudioBookBay',
     mam: 'MyAnonamouse',
     stremio: 'Stremio',
@@ -77,7 +81,7 @@
   // buckets). A selected chip is also sent to the API so a narrow search
   // does not keep querying every other source in the background.
   const SEARCH_SOURCES = [
-    'librivox', 'archive', 'youtube', 'abb', 'mam',
+    'librivox', 'archive', 'youtube', 'spotify', 'abb', 'mam',
     'stremio', 'epic', 'overdrive', 'hoopla',
   ];
   const FILTER_SOURCES = {
@@ -85,6 +89,7 @@
     librivox: ['librivox'],
     archive: ['archive'],
     youtube: ['youtube'],
+    spotify: ['spotify'],
     overdrive: ['overdrive'],
     hoopla: ['hoopla'],
     abb: ['abb'],
@@ -98,6 +103,7 @@
     librivox: 'LibriVox',
     archive: 'Internet Archive',
     youtube: 'YouTube',
+    spotify: 'Spotify',
     overdrive: 'Libby',
     hoopla: 'Hoopla',
     abb: 'AudioBookBay',
@@ -246,13 +252,13 @@
         <div class="lib-searchbar">
           <svg class="lib-searchicon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <input id="libQuery" type="search" spellcheck="false" autocomplete="off"
-                 placeholder="Title, author, or paste/drag a YouTube, AudioBookBay, MAM, Libby or OverDrive link">
+                 placeholder="Title, author, or paste/drag a YouTube, Spotify, AudioBookBay, MAM, Libby or OverDrive link">
           <select id="libField" class="lib-field" aria-label="Search by" title="Search titles and authors together, or narrow to authors only">
             <option value="auto">Title or author</option>
             <option value="author">Author only</option>
           </select>
-          <button class="iconbtn" id="libLinksBtn" title="Paste YouTube, AudioBookBay, MAM, Libby, or OverDrive links"
-                  aria-label="Paste YouTube, AudioBookBay, MAM, Libby, or OverDrive links">
+          <button class="iconbtn" id="libLinksBtn" title="Paste YouTube, Spotify, AudioBookBay, MAM, Libby, or OverDrive links"
+                  aria-label="Paste YouTube, Spotify, AudioBookBay, MAM, Libby, or OverDrive links">
             <svg viewBox="0 0 24 24"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.4 1.4M13.5 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
           </button>
           <button class="btn primary" id="libGo">Search</button>
@@ -263,6 +269,7 @@
           <button class="chip" data-filter="librivox">LibriVox</button>
           <button class="chip" data-filter="archive">Internet Archive</button>
           <button class="chip" data-filter="youtube">YouTube</button>
+          <button class="chip" data-filter="spotify">Spotify</button>
           <button class="chip" data-filter="overdrive">Libby</button>
           <button class="chip" data-filter="hoopla">Hoopla</button>
           <button class="chip" data-filter="abb">AudioBookBay</button>
@@ -434,9 +441,10 @@
       }
     });
     // Drag a URL from a browser tab (or the Libby web app) onto Discover,
-    // or paste it into the box. Libby / OverDrive, YouTube and AudioBookBay /
-    // MAM links are resolved by the service as exact lookups instead of being
-    // searched as text — pasting one runs the lookup right away.
+    // or paste it into the box. Libby / OverDrive, YouTube, Spotify and
+    // AudioBookBay / MAM links are resolved by the service as exact lookups
+    // instead of being searched as text — dropping one runs the lookup right
+    // away; a pasted link runs when Search/Enter is pressed.
     const searchbar = panel.querySelector('.lib-searchbar');
     const urlFromDrop = (dt) => {
       if (!dt) return '';
@@ -479,16 +487,9 @@
         runSearch(text);
       });
     }
-    const pasteBox = $('#libQuery');
-    if (pasteBox) pasteBox.addEventListener('paste', () => {
-      setTimeout(() => {
-        const v = String(pasteBox.value || '').trim();
-        if (/^https?:\/\//i.test(v)
-            && /(?:libbyapp\.com|overdrive\.com|youtube\.com|youtu\.be|audiobookbay\.|myanonamouse\.net)/i.test(v)) {
-          runSearch(v);
-        }
-      }, 0);
-    });
+    // Links can be pasted straight into the main search bar; pressing
+    // Search/Enter resolves them through the same link reader as the
+    // "Paste links" dialog.
 
     bindPlayer();
     const queueArrow = $('#libQueueArrow');
@@ -625,6 +626,16 @@
     }
   }
 
+  async function openSpotifyWindow(url) {
+    try {
+      await api('/api/library/window', { method: 'POST', body: JSON.stringify({ url }) });
+    } catch (err) {
+      if (!window.open(url, 'yoto-spotify', 'popup=yes,width=720,height=760')) {
+        YM.toast('Allow pop-ups for this page to open Spotify', 'err', 3200);
+      }
+    }
+  }
+
   function toggle() { S.open ? close() : open(); }
 
   document.addEventListener('keydown', (e) => {
@@ -652,11 +663,155 @@
     if (!input) return;
     input.placeholder = S.field === 'author'
       ? 'Author name — e.g. Harry Allard'
-      : 'Title, author, or paste/drag a YouTube, AudioBookBay, MAM, Libby or OverDrive link';
+      : 'Title, author, or paste/drag a YouTube, Spotify, AudioBookBay, MAM, Libby or OverDrive link';
   }
 
   function filterSources(filter) {
     return FILTER_SOURCES[filter] || SEARCH_SOURCES;
+  }
+
+  const LINK_PATTERNS = {
+    youtube: /^https?:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\//i,
+    spotify: /^(?:https?:\/\/(?:open|play|embed)\.spotify\.com\/|https?:\/\/(?:spotify\.link|spoti\.fi)\/|spotify:(?:audiobook|show|episode|album|track):)/i,
+    abb: /^https?:\/\/[^/\s]*audiobookbay\.[^/\s]+\/abss\//i,
+    mam: /^https?:\/\/[^/\s]*myanonamouse\.net\//i,
+    libby: /^https?:\/\/[^/\s]*(?:libbyapp|overdrive)\.com\//i,
+  };
+
+  function classifyLinkText(text) {
+    const tokens = String(text || '').split(/\s+/).map((t) => t.trim()
+      .replace(/^[<("']+/, '').replace(/[>)"',.;]+$/, '')).filter(Boolean);
+    const groups = { youtube: [], spotify: [], torrent: [], libby: [], other: [], hasAny: false };
+    for (const token of tokens) {
+      if (/^\/abss\//i.test(token)) {
+        groups.hasAny = true;
+        groups.torrent.push(token);
+        continue;
+      }
+      if (!/^(?:https?:\/\/|spotify:)/i.test(token)) continue;
+      groups.hasAny = true;
+      if (LINK_PATTERNS.youtube.test(token)) groups.youtube.push(token);
+      else if (LINK_PATTERNS.spotify.test(token)) groups.spotify.push(token);
+      else if (LINK_PATTERNS.abb.test(token) || LINK_PATTERNS.mam.test(token)) groups.torrent.push(token);
+      else if (LINK_PATTERNS.libby.test(token)) groups.libby.push(token);
+      else groups.other.push(token);
+    }
+    return groups;
+  }
+
+  function addPickRows(rows, source) {
+    let added = 0;
+    for (const row of rows || []) {
+      if (S.basket.length >= BASKET_MAX) break;
+      const id = String(row.sourceId || row.id || '');
+      if (!id || basketHas(source, id)) continue;
+      S.basket.push({
+        source, id,
+        title: row.title || '',
+        author: row.author || '',
+        duration: Number(row.duration) || 0,
+      });
+      added += 1;
+    }
+    return added;
+  }
+
+  async function resolveLinksText(text) {
+    const groups = classifyLinkText(text);
+    if (!groups.hasAny) return null;
+    const result = {
+      query: text, field: S.field, directLink: 'links', tried: [],
+      own: [], accounts: [], library: [], videos: [], stremio: [], epic: [],
+      youtube: { available: true }, hoopla: null, spotify: null, errors: [],
+    };
+    const errors = result.errors;
+    let addedYt = 0;
+    let addedTorrent = 0;
+    if (groups.youtube.length) {
+      try {
+        const data = await api('/api/youtube/links', {
+          method: 'POST',
+          body: JSON.stringify({ urls: groups.youtube.join('\n') }),
+        });
+        const videos = data.videos || [];
+        result.videos.push(...videos);
+        errors.push(...(data.errors || []));
+        addedYt = addPickRows(videos, 'youtube');
+      } catch (err) {
+        result.youtube = { available: true, error: err.message };
+        errors.push('YouTube: ' + err.message);
+      }
+    }
+    for (const link of groups.torrent) {
+      if (S.basket.length >= BASKET_MAX) {
+        errors.push('The basket is full.');
+        break;
+      }
+      try {
+        const data = await api('/api/search?q=' + encodeURIComponent(link));
+        const row = (data.accounts || [])[0];
+        if (!row) {
+          errors.push((data.errors && data.errors[0])
+            || ('No release found for ' + link));
+          continue;
+        }
+        result.accounts.push(row);
+        addedTorrent += addPickRows([row], row.source);
+      } catch (err) {
+        errors.push(err.message);
+      }
+    }
+    if (groups.spotify.length) {
+      try {
+        const data = await api('/api/search?q=' + encodeURIComponent(groups.spotify.join(' ')));
+        result.spotify = data.spotify || { items: [] };
+        errors.push(...(data.errors || []));
+      } catch (err) {
+        result.spotify = { items: [], error: err.message };
+        errors.push('Spotify: ' + err.message);
+      }
+    }
+    if (groups.libby.length) {
+      try {
+        const data = await api('/api/search?q=' + encodeURIComponent(groups.libby[0]));
+        result.library.push(...(data.library || []));
+        errors.push(...(data.errors || []));
+      } catch (err) {
+        errors.push('Libby: ' + err.message);
+      }
+    }
+    if (groups.other.length) {
+      errors.push('Not a supported link: ' + groups.other[0]);
+    }
+    if (addedYt || addedTorrent) {
+      S.collect = true;
+      prefsSet(COLLECT_KEY, true);
+      S.basketOpen = true;
+      saveBasket();
+    }
+    return { result, addedYt, addedTorrent };
+  }
+
+  function linkResultToast(outcome) {
+    const result = outcome.result;
+    const added = (outcome.addedYt || 0) + (outcome.addedTorrent || 0);
+    if (added) {
+      const bits = [];
+      if (outcome.addedYt) bits.push(outcome.addedYt + ' YouTube');
+      if (outcome.addedTorrent) bits.push(outcome.addedTorrent + ' torrent');
+      YM.toast('Added ' + bits.join(' + ') + ' pick' + (added === 1 ? '' : 's') + ' to the card', 'good', 3200);
+      return;
+    }
+    const spotifyRows = (result.spotify && result.spotify.items) || [];
+    if (spotifyRows.length) {
+      YM.toast('Resolved ' + spotifyRows.length + ' Spotify item' + (spotifyRows.length === 1 ? '' : 's'), 'good', 2800);
+    } else if ((result.videos || []).length) {
+      YM.toast('Those YouTube picks are already in the card', '', 2800);
+    } else if ((result.library || []).length) {
+      YM.toast('Resolved the library link', 'good', 2600);
+    } else if (!(result.errors || []).length) {
+      YM.toast('Resolved the pasted link', '', 2400);
+    }
   }
 
   async function runSearch(forced) {
@@ -669,6 +824,43 @@
     }
     const select = $('#libField');
     S.field = select && select.value === 'author' ? 'author' : 'auto';
+    const groups = classifyLinkText(q);
+    const onlyLibbyLink = groups.hasAny && groups.libby.length
+      && !groups.youtube.length && !groups.spotify.length
+      && !groups.torrent.length && !groups.other.length;
+    if (groups.hasAny && !onlyLibbyLink) {
+      const seq = ++S.searchSeq;
+      S.filter = 'all';
+      paintFilters();
+      paintSearchControls();
+      S.query = q;
+      S.hoopla = undefined;
+      S.hooplaUnavailable = false;
+      S.loading = true;
+      S.resolvingLinks = true;
+      S.error = '';
+      renderResults();
+      try {
+        const outcome = await resolveLinksText(q);
+        if (seq !== S.searchSeq) return;
+        S.results = outcome ? outcome.result : null;
+        S.error = '';
+        if (outcome) linkResultToast(outcome);
+      } catch (err) {
+        if (seq !== S.searchSeq) return;
+        S.results = null;
+        S.error = err.message;
+      } finally {
+        if (seq === S.searchSeq) {
+          S.loading = false;
+          S.resolvingLinks = false;
+          renderResults();
+          renderHint();
+          hydrateSpotifyCaptures();
+        }
+      }
+      return;
+    }
     const isLink = /^https?:\/\//i.test(q) || /^\/abss\//i.test(q);
     // Pasted links are exact lookups and must not be hidden by a source chip
     // left over from the previous search.
@@ -701,6 +893,7 @@
         S.loading = false;
         renderResults();
         renderHint();
+        hydrateSpotifyCaptures();
         // A pasted torrent post link is handled by the exact-lookup path;
         // Hoopla has nothing to say about a URL (and its search drives a
         // hidden Chrome, so don't start one for it).
@@ -1192,6 +1385,14 @@
     return !!st && ['starting', 'running', 'stopping', 'finalizing'].includes(st.status);
   }
 
+  function captureQueued(st) {
+    return !!st && st.status === 'queued';
+  }
+
+  function captureTracked(st) {
+    return captureActive(st) || captureQueued(st);
+  }
+
   function captureTime(seconds) {
     const s = Math.max(0, Math.floor(Number(seconds) || 0));
     const h = Math.floor(s / 3600);
@@ -1204,6 +1405,10 @@
 
   function captureLabel(st) {
     if (!st || st.status === 'none') return 'Capture';
+    if (st.status === 'queued') {
+      const pos = Math.max(0, Number(st.queuePosition) || 0);
+      return pos ? `Queued #${pos}` : 'Queued';
+    }
     if (st.status === 'starting') {
       const stage = String(st.stage || '').trim();
       if (stage && stage !== 'Starting capture') return stage + '…';
@@ -1353,6 +1558,189 @@
     }
   }
 
+  /* Spotify capture: plays the item in a muted headless copy of the saved
+     Spotify sign-in and records its decoded audio in real time into a job,
+     the same way Hoopla capture works. */
+  function spotifyCaptureButton(r, primary) {
+    const id = String(r.sourceId || '');
+    const st = S.spotifyCaptures[id];
+    const active = captureActive(st);
+    const queued = captureQueued(st);
+    const label = captureLabel(st);
+    const busy = !!st && (st.status === 'stopping' || st.status === 'finalizing');
+    let title;
+    if (queued) {
+      const pos = Math.max(0, Number(st.queuePosition) || 0);
+      title = `Queued${pos ? ' #' + pos : ''} to capture after the current item finishes — click to remove from the queue`;
+    } else if (active) {
+      title = st.duration
+        ? `Capturing ${captureTime(st.elapsed)} / ${captureTime(st.duration)} — click to stop and save`
+        : 'Click to stop and save the capture';
+    } else if (st && st.status === 'error') {
+      title = st.error || 'Capture failed — try again';
+    } else if (st && st.status === 'done') {
+      title = 'Capture this Spotify item again';
+    } else {
+      title = 'Plays this on Spotify muted in the background and records it in real time into a card (needs Spotify sign-in in Settings)';
+    }
+    const cls = primary && !active && !queued ? 'btn primary small' : 'btn small';
+    return `<button class="${cls}" data-act="spotify-capture" data-id="${esc(id)}"
+              data-primary="${primary ? '1' : '0'}"
+              ${busy ? 'disabled' : ''} title="${esc(title)}">${esc(label)}</button>`;
+  }
+
+  function paintSpotifyCaptureButton(id, btn) {
+    const st = S.spotifyCaptures[id];
+    const active = captureActive(st);
+    const queued = captureQueued(st);
+    let targets = [];
+    try {
+      targets = Array.from(document.querySelectorAll(
+        '[data-act="spotify-capture"][data-id="' + String(id).replace(/"/g, '') + '"]'));
+    } catch (err) { targets = []; }
+    if (!targets.length && btn && document.body.contains(btn)) targets = [btn];
+    for (const el of targets) {
+      el.textContent = captureLabel(st);
+      const busy = !!st && (st.status === 'stopping' || st.status === 'finalizing');
+      el.classList.toggle('primary', !active && !queued && !busy && el.dataset.primary === '1');
+      el.disabled = busy;
+      if (queued) {
+        const pos = Math.max(0, Number(st.queuePosition) || 0);
+        el.title = `Queued${pos ? ' #' + pos : ''} to capture after the current item finishes — click to remove from the queue`;
+      } else if (active) {
+        el.title = 'Click to stop and save the capture';
+      } else if (st && st.status === 'error') {
+        el.title = st.error || 'Capture failed — try again';
+      } else if (st && st.status === 'done') {
+        el.title = 'Capture this Spotify item again';
+      } else {
+        el.title = 'Plays this on Spotify muted in the background and records it in real time into a card (needs Spotify sign-in in Settings)';
+      }
+    }
+  }
+
+  async function captureSpotify(btn) {
+    const id = String(btn.dataset.id || '');
+    if (!id) return;
+    const cur = S.spotifyCaptures[id];
+    if (captureQueued(cur)) {
+      btn.disabled = true;
+      try {
+        const st = await api('/api/spotify/capture/stop', {
+          method: 'POST',
+          body: JSON.stringify({ id }),
+        });
+        S.spotifyCaptures[id] = st;
+        paintSpotifyCaptureButton(id, btn);
+        YM.toast('Removed from the Spotify capture queue', '', 2600);
+      } catch (err) {
+        btn.disabled = false;
+        YM.toast(err.message, 'err', 5200);
+      }
+      return;
+    }
+    if (captureActive(cur)) {
+      if (cur.status === 'stopping' || cur.status === 'finalizing') return;
+      btn.disabled = true;
+      try {
+        const st = await api('/api/spotify/capture/stop', {
+          method: 'POST',
+          body: JSON.stringify({ id }),
+        });
+        S.spotifyCaptures[id] = st;
+        paintSpotifyCaptureButton(id, btn);
+        pollSpotifyCapture(id, btn);
+      } catch (err) {
+        btn.disabled = false;
+        YM.toast(err.message, 'err', 5200);
+      }
+      return;
+    }
+    const rows = (S.results && S.results.spotify && S.results.spotify.items) || [];
+    const row = rows.find((r) => String(r.sourceId) === id) || {};
+    btn.disabled = true;
+    try {
+      const st = await api('/api/spotify/capture', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          title: row.title || '',
+          author: row.author || '',
+          cover: row.cover || '',
+          url: row.deepLink || '',
+        }),
+      });
+      S.spotifyCaptures[id] = st;
+      if (st && st.status === 'queued') {
+        const pos = Math.max(0, Number(st.queuePosition) || 0);
+        YM.toast(
+          'Added to the Spotify capture queue' + (pos ? ' (#' + pos + ')' : '')
+          + ' — it will start automatically when the current capture finishes',
+          '', 3600
+        );
+      }
+      paintSpotifyCaptureButton(id, btn);
+      pollSpotifyCapture(id, btn);
+    } catch (err) {
+      btn.disabled = false;
+      if (S.spotifyCaptures[id]) S.spotifyCaptures[id].status = 'error';
+      YM.toast(err.message, 'err', 6000);
+    }
+  }
+
+  async function pollSpotifyCapture(id, btn) {
+    if (S.spotifyCapturePolling[id]) return;
+    S.spotifyCapturePolling[id] = true;
+    try {
+      for (;;) {
+        let st = S.spotifyCaptures[id];
+        if (!st || !captureTracked(st)) {
+          if (st && st.status === 'done') {
+            YM.toast('“' + (st.title || 'Spotify item') + '” captured — added to Downloads', 'good', 6000);
+            await refreshJobs();
+          } else if (st && st.status === 'error') {
+            YM.toast(st.error || 'Spotify capture failed', 'err', 7000);
+          }
+          paintSpotifyCaptureButton(id, btn);
+          break;
+        }
+        paintSpotifyCaptureButton(id, btn);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        try {
+          const next = await api('/api/spotify/capture?id=' + encodeURIComponent(id));
+          if (next && String(next.id) === id) S.spotifyCaptures[id] = next;
+        } catch (err) { /* keep polling */ }
+        paintSpotifyCaptureButton(id, btn);
+      }
+    } finally {
+      delete S.spotifyCapturePolling[id];
+      paintSpotifyCaptureButton(id, btn);
+    }
+  }
+
+  // A reload clears S.spotifyCaptures, so re-read the server's capture/queue
+  // state for visible Spotify rows. That keeps an already-running or queued
+  // item showing Stop / Queued #N instead of looking untouched.
+  async function hydrateSpotifyCaptures() {
+    const rows = (S.results && S.results.spotify && S.results.spotify.items) || [];
+    for (const row of rows) {
+      const id = String(row.sourceId || '');
+      if (!id) continue;
+      const cur = S.spotifyCaptures[id];
+      if (cur && captureTracked(cur)) {
+        if (!S.spotifyCapturePolling[id]) pollSpotifyCapture(id);
+        continue;
+      }
+      try {
+        const st = await api('/api/spotify/capture?id=' + encodeURIComponent(id));
+        if (!st || String(st.id) !== id || !st.status || st.status === 'none') continue;
+        S.spotifyCaptures[id] = st;
+        paintSpotifyCaptureButton(id);
+        if (captureTracked(st)) pollSpotifyCapture(id);
+      } catch (err) { /* status refresh is best-effort */ }
+    }
+  }
+
   function renderHint() {
     const el = $('#libHint');
     if (!el) return;
@@ -1376,7 +1764,8 @@
     const isStremio = kind === 'stremio';
     const isYoutube = kind === 'youtube';
     const isEpic = kind === 'epic';
-    const foreign = isLibrary || isHoopla;  // play in the provider, never ours
+    const isSpotify = kind === 'spotify';
+    const foreign = isLibrary || isHoopla || isSpotify;  // play in the provider, never ours
     const cfgSlug = String((S.config && S.config.library && S.config.library.slug) || '').toLowerCase();
     const rowSlug = String(r.librarySlug || '').toLowerCase();
     const otherLibby = isLibrary && !!rowSlug && !!cfgSlug && rowSlug !== cfgSlug;
@@ -1412,6 +1801,10 @@
       }
       // Epic read-to-me rows have pages instead of a duration.
       if (isEpic && r.size) meta.push(esc(r.size));
+    } else if (isSpotify) {
+      if (r.publisher) meta.push(esc(r.publisher));
+      if (r.duration) meta.push(fmtDur(r.duration));
+      if (r.narrator) meta.push('read by ' + esc(r.narrator));
     } else {
       if (r.mediaType) {
         meta.push(isHoopla
@@ -1481,6 +1874,10 @@
     } else if (isYoutube) {
       tags.push('<span class="tag src">YouTube</span>');
       if (inCard) tags.push('<span class="tag good">In the card</span>');
+    } else if (isSpotify) {
+      tags.push('<span class="tag spotify">Spotify</span>');
+      if (r.mediaType) tags.push(`<span class="tag">${esc(r.mediaType)}</span>`);
+      tags.push('<span class="tag">Capturable</span>');
     } else {
       tags.push(`<span class="tag src">${esc(SRC_LABEL[r.source] || r.source)}</span>`);
       if (r.license) tags.push(`<span class="tag">${esc(r.license)}</span>`);
@@ -1574,6 +1971,10 @@
       ? `<button class="btn primary small" data-act="episodes" data-id="${esc(r.sourceId)}">Choose episodes…</button>`
       : isEpic
       ? cardButton
+      : isSpotify
+      ? `${spotifyCaptureButton(r, true)}
+         <button class="btn small" data-act="spotify" data-link="${esc(r.deepLink || '')}"
+                 title="opens in Spotify's own window">Play in Spotify</button>`
       : isAccount
       ? `<button class="iconbtn tiny" data-act="preview" data-source="${esc(r.source)}" data-id="${esc(r.sourceId)}" title="Play the first chapter" aria-label="Preview first chapter">
            <svg viewBox="0 0 24 24" width="13" height="13"><path d="M8 5.5v13l10-6.5-10-6.5Z" fill="currentColor"/></svg>
@@ -1606,6 +2007,7 @@
   const ERROR_SECTIONS = {
     'LibriVox': 'librivox', 'Internet Archive': 'archive',
     'YouTube': 'youtube',
+    'Spotify': 'spotify',
     'AudioBookBay': 'abb', 'MyAnonamouse': 'mam',
     'Stremio': 'stremio', 'Epic!': 'epic', 'Libby': 'overdrive',
   };
@@ -1619,6 +2021,7 @@
     return !((r.own || []).length || (r.accounts || []).length
       || (r.library || []).length || (r.videos || []).length
       || (r.stremio || []).length || (r.epic || []).length
+      || ((r.spotify && r.spotify.items) || []).length
       || (S.hoopla || []).length);
   }
 
@@ -1670,6 +2073,11 @@
     if (!box) return;
 
     if (S.loading) {
+      if (S.resolvingLinks) {
+        box.innerHTML = `<div class="lib-empty"><div class="spinner"></div>
+          <p>Reading the pasted link${(S.query || '').split(/\s+/).length > 1 ? 's' : ''}…</p></div>`;
+        return;
+      }
       const where = S.filter === 'all' ? 'all sources' : (FILTER_LABEL[S.filter] || 'sources');
       const how = S.field === 'author' ? 'authors only' : 'titles and authors';
       box.innerHTML = `<div class="lib-empty"><div class="spinner"></div>
@@ -1687,7 +2095,8 @@
           <p>Type a title or author above, or switch <b>Title or author</b> to
              <b>Author only</b> to narrow the results to one writer's works. Choose a
              service chip to search just that source. You can also paste/drag a YouTube,
-             AudioBookBay, MAM, Libby or OverDrive link.</p>
+             Spotify, AudioBookBay, MAM, Libby or OverDrive link — pasted links run
+             when you press <b>Search</b> or <b>Enter</b>.</p>
           <div class="di-suggest">
             <span>Try</span>
             <button data-try="Winnie-the-Pooh">Winnie-the-Pooh</button>
@@ -1723,6 +2132,90 @@
     }
 
     if (S.results.directLink) {
+      const dl = S.results.directLink;
+      if (dl === 'links') {
+        const r = S.results;
+        const videos = r.videos || [];
+        const accounts = r.accounts || [];
+        const lib = r.library || [];
+        const spotifyRows = (r.spotify && r.spotify.items) || [];
+        const errors = r.errors || [];
+        if (videos.length) {
+          parts.push(`<div class="lib-section-head lib-section-videos">
+              <span>YouTube — pasted link${videos.length === 1 ? '' : 's'}</span>
+              <span class="muted">${videos.length}</span>
+            </div>`);
+          parts.push(videos.map((row) => resultCard(row, 'youtube')).join(''));
+          parts.push(`<p class="lib-note dim">${videos.length} entr${videos.length === 1 ? 'y was' : 'ies were'}
+            added to the card basket above — tick or untick rows to adjust, then press <b>Make card</b>.</p>`);
+        }
+        if (spotifyRows.length) {
+          parts.push(`<div class="lib-section-head lib-section-videos">
+              <span>Spotify — pasted link</span>
+              <span class="muted">${spotifyRows.length}</span>
+            </div>`);
+          parts.push(spotifyRows.map((row) => resultCard(row, 'spotify')).join(''));
+          parts.push(`<p class="lib-note dim">Resolved from the link. Press <b>Capture</b>
+            to record it into a card, or <b>Play in Spotify</b> to open it.</p>`);
+        }
+        if (accounts.length) {
+          parts.push(`<div class="lib-section-head lib-section-accounts">
+              <span>Pasted torrent link${accounts.length === 1 ? '' : 's'}</span>
+              <span class="muted">${accounts.length}</span>
+            </div>`);
+          parts.push(accounts.map((row) => resultCard(row, 'account')).join(''));
+        }
+        if (lib.length) {
+          parts.push(`<div class="lib-section-head lib-section-lib">
+              <span>Libby — pasted link</span>
+              <span class="muted">${lib.length}</span>
+            </div>`);
+          parts.push(lib.map((row) => resultCard(row, 'library')).join(''));
+        }
+        if (errors.length) {
+          parts.push(`<p class="lib-note job-err">${errors.map(esc).join(' · ')}</p>`);
+        }
+        if (!videos.length && !accounts.length && !lib.length && !spotifyRows.length) {
+          parts.push(`<div class="lib-error">${esc(errors[0]
+            || 'That pasted link did not resolve to anything playable.')}</div>`);
+        }
+        box.innerHTML = parts.join('');
+        return;
+      }
+      if (dl === 'youtube') {
+        const videos = S.results.videos || [];
+        if (videos.length) {
+          parts.push(`<div class="lib-section-head lib-section-videos">
+              <span>YouTube — pasted link</span>
+              <span class="muted">${videos.length}</span>
+            </div>`);
+          parts.push(videos.map((row) => resultCard(row, 'youtube')).join(''));
+        }
+        if (S.error) parts.push(`<p class="lib-note job-err">${esc(S.error)}</p>`);
+        if (!videos.length && !S.error) {
+          parts.push('<div class="lib-error">That YouTube link did not resolve to any videos.</div>');
+        }
+        box.innerHTML = parts.join('');
+        return;
+      }
+      if (dl === 'spotify') {
+        const rows = (S.results.spotify && S.results.spotify.items) || [];
+        if (rows.length) {
+          parts.push(`<div class="lib-section-head lib-section-videos">
+              <span>Spotify — pasted link</span>
+              <span class="muted">${rows.length}</span>
+            </div>`);
+          parts.push(rows.map((row) => resultCard(row, 'spotify')).join(''));
+          parts.push(`<p class="lib-note dim">Resolved from the link. Press <b>Capture</b>
+            to record it into a card, or <b>Play in Spotify</b> to open it.</p>`);
+        }
+        if (S.error) parts.push(`<p class="lib-note job-err">${esc(S.error)}</p>`);
+        if (!rows.length && !S.error) {
+          parts.push('<div class="lib-error">That Spotify link did not resolve to a playable item.</div>');
+        }
+        box.innerHTML = parts.join('');
+        return;
+      }
       const lib = S.results.library || [];
       if (lib.length) {
         parts.push(`<div class="lib-section-head lib-section-lib">
@@ -1815,6 +2308,53 @@
           `Nothing on YouTube matched “${esc(S.query)}”.`,
           `Try fewer words, or paste a playlist or channel URL with
            the link button in the search bar.`));
+      }
+    }
+
+    if (S.filter === 'all' || S.filter === 'spotify') {
+      const sp = S.results.spotify || {};
+      const rows = sp.items || [];
+      const configured = sp.configured === true;
+      const signedIn = sp.signedIn === true;
+      const ready = configured || signedIn;
+      const searchLink = sp.searchUrl
+        || ('https://open.spotify.com/search/' + encodeURIComponent(S.query));
+      const openSearch = `<button class="linkbtn" data-act="spotify-search"
+        data-link="${esc(searchLink)}" type="button">Open on Spotify</button>`;
+      const addSpotify = `<button class="linkbtn" data-act="settings"
+        data-section="spotify" type="button">Spotify sign-in / credentials</button>`;
+      parts.push(sectionHead(
+        'Spotify', countLabel(rows, ready ? 'none found' : 'not connected'),
+        'lib-section-videos'));
+      parts.push(sectionErrorNote('spotify'));
+      const spotifyFailed = searchErrors().some(
+        (line) => ERROR_SECTIONS[errorLabel(line)] === 'spotify');
+      if (rows.length) {
+        parts.push(rows.map((r) => resultCard(r, 'spotify')).join(''));
+        parts.push(`<p class="lib-note dim"><b>Capture</b> plays the item muted
+          in a background browser and records it in real time into a card
+          (needs Spotify sign-in in Settings). ${openSearch}</p>`);
+      } else if (!ready) {
+        parts.push(sourceEmpty(
+          `Spotify is not connected. ${addSpotify} — open Spotify sign-in and sign
+           in there, or add API credentials. ${openSearch}`,
+          `Open <b>Settings → Spotify</b> and press <b>Open Spotify sign-in</b>;
+           sign in to your Spotify account in the window that opens. With that
+           login, Spotify search and Capture work on this PC without any
+           developer credentials. Alternatively create a free app in the
+           <a href="https://developer.spotify.com/dashboard"
+           target="_blank" rel="noopener">Spotify Developer Dashboard</a> and
+           paste its Client ID and Client Secret. ${openSearch}`));
+      } else if (spotifyFailed) {
+        parts.push(sourceEmpty(
+          `Spotify could not be searched. ${openSearch}`,
+          `Check the Spotify sign-in and credentials in
+           <b>Settings → Spotify</b>, then search again. ${addSpotify} ${openSearch}`));
+      } else {
+        parts.push(sourceEmpty(
+          `Nothing on Spotify matched “${esc(S.query)}”. ${openSearch}`,
+          `Try fewer words, check the Spotify market in Settings, or open the
+           search directly in Spotify. ${openSearch}`));
       }
     }
 
@@ -1981,7 +2521,8 @@
     if (!S.results) return null;
     const pools = [S.results.own || [], S.results.videos || [],
                    S.results.accounts || [], S.results.stremio || [],
-                   S.results.epic || []];
+                   S.results.epic || [],
+                   (S.results.spotify && S.results.spotify.items) || []];
     for (const pool of pools) {
       const hit = pool.find((r) => r.source === source && String(r.sourceId) === String(id));
       if (hit) return hit;
@@ -2001,6 +2542,7 @@
     if (!btn) return;
     if (btn.dataset.act === 'settings') { openSettings(btn.dataset.section || 'library'); return; }
     if (btn.dataset.act === 'hoopla-capture') { captureHoopla(btn); return; }
+    if (btn.dataset.act === 'spotify-capture') { captureSpotify(btn); return; }
     if (btn.dataset.act === 'libby-borrow') { borrowLibby(btn); return; }
     if (btn.dataset.act === 'libby-hold') { placeHoldLibby(btn); return; }
     if (btn.dataset.act === 'libby-cancel-hold') { cancelHoldLibby(btn); return; }
@@ -2008,6 +2550,16 @@
     if (btn.dataset.act === 'libby-download') { downloadLibby(btn); return; }
     if (btn.dataset.act === 'libby-open-card') {
       if (btn.dataset.job && YM.Shell) YM.Shell.go('cards', btn.dataset.job);
+      return;
+    }
+    if (btn.dataset.act === 'spotify' || btn.dataset.act === 'spotify-search') {
+      const link = btn.dataset.link || '';
+      if (!/^https:\/\/open\.spotify\.com\//i.test(link)) {
+        YM.toast('No Spotify link available for that result', 'err');
+        return;
+      }
+      if (btn.dataset.act === 'spotify') { openSpotifyWindow(link); return; }
+      window.open(link, '_blank', 'noopener,noreferrer');
       return;
     }
     if (btn.dataset.act === 'libby' || btn.dataset.act === 'hoopla') {
@@ -2337,21 +2889,25 @@
   async function openLinksDialog() {
     const modal = YM.UI.modal({
       title: 'Paste links',
-      subtitle: 'YouTube, AudioBookBay, MAM torrents, or a Libby / OverDrive link — each link resolves to its title.',
+      subtitle: 'YouTube, Spotify, AudioBookBay, MAM torrents, or a Libby / OverDrive link — each link resolves to its title.',
       wide: true,
       body: `<div class="settings">
         <section>
           <div class="row">
             <label>Links</label>
             <textarea id="ylLinks" class="textarea" rows="8" spellcheck="false"
-              placeholder="https://www.youtube.com/playlist?list=…&#10;https://youtu.be/…&#10;https://audiobookbay.lu/abss/…&#10;https://www.myanonamouse.net/t/…&#10;https://libbyapp.com/library/…"></textarea>
+              placeholder="https://www.youtube.com/playlist?list=…&#10;https://open.spotify.com/album/…&#10;https://audiobookbay.lu/abss/…&#10;https://www.myanonamouse.net/t/…&#10;https://libbyapp.com/library/…"></textarea>
           </div>
           <p class="dim">YouTube playlists add up to 200 entries and channel URLs work too
              (public videos only — private or age-restricted ones need a cookies.txt
-             export in Settings). An AudioBookBay post link or a MAM torrent link is
-             looked up exactly, which also finds releases whose title search is broken;
-             MAM needs your account in Settings. A Libby or OverDrive link resolves to
-             that book so you can borrow it, download its MP3 or open it in Libby.</p>
+             export in Settings). Spotify audiobook, show, episode, album and track
+             links resolve straight to a result you can <b>Capture</b> (or open in
+             Spotify). An AudioBookBay post link or a MAM torrent link is looked up
+             exactly, which also finds releases whose title search is broken; MAM needs
+             your account in Settings. A Libby or OverDrive link resolves to that book
+             so you can borrow it, download its MP3 or open it in Libby.</p>
+          <p class="dim">Tip: you can also paste these links straight into the
+             main search bar and press <b>Search</b> or <b>Enter</b>.</p>
           <div id="ylResult" class="dim"></div>
         </section>
       </div>`,
@@ -2359,121 +2915,24 @@
                <button class="btn" data-close>Close</button>`,
     });
 
-    const YT_RE = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i;
-    const ABB_RE = /^https?:\/\/[^/\s]*audiobookbay\.[^/\s]+\/abss\//i;
-    const MAM_RE = /^https?:\/\/[^/\s]*myanonamouse\.net\//i;
-    const LIBBY_RE = /^https?:\/\/[^/\s]*(?:libbyapp|overdrive)\.com\//i;
-
     $('#ylGo', modal.root).addEventListener('click', async () => {
-      const go = $('#ylGo', modal.root);
       const out = $('#ylResult', modal.root);
       const text = $('#ylLinks', modal.root).value.trim();
       if (!text) {
         YM.toast('Paste at least one link', 'err', 2200);
         return;
       }
-      const tokens = text.split(/\s+/).filter(Boolean);
-      const libbyLinks = tokens.filter((t) => LIBBY_RE.test(t));
-      if (libbyLinks.length) {
-        // Libby is not a card pick — it borrows/downloads through the library
-        // card. Run the link through the normal search so its result card
-        // (Borrow / Download MP3 / Open in Libby) appears.
-        const link = libbyLinks[0];
-        modal.close();
-        const input = $('#libQuery');
-        if (input) input.value = link;
-        await runSearch(link);
-        if (libbyLinks.length > 1) {
-          YM.toast('Resolved the first Libby link — paste another to switch titles', '', 3200);
-        }
+      const groups = classifyLinkText(text);
+      if (!groups.hasAny) {
+        out.innerHTML = `<span class="job-err">${esc('No YouTube, Spotify, AudioBookBay, MAM, Libby, or OverDrive links in that text.')}</span>`;
         return;
       }
-      const youtube = tokens.filter((t) => YT_RE.test(t));
-      const torrents = tokens.filter((t) => ABB_RE.test(t) || MAM_RE.test(t));
-      const other = tokens.filter((t) => !YT_RE.test(t) && !ABB_RE.test(t)
-        && !MAM_RE.test(t));
-      if (!youtube.length && !torrents.length) {
-        out.innerHTML = `<span class="job-err">${esc('No YouTube, AudioBookBay, MAM, Libby, or OverDrive links in that text.')}</span>`;
-        return;
-      }
-
-      go.disabled = true;
-      go.textContent = 'Reading…';
-      out.textContent = '';
-      const errors = [];
-      let addedYt = 0;
-      let addedTorrent = 0;
-
-      try {
-        if (youtube.length) {
-          const data = await api('/api/youtube/links', {
-            method: 'POST',
-            body: JSON.stringify({ urls: youtube.join('\n') }),
-          });
-          for (const row of (data.videos || [])) {
-            if (!basketHas('youtube', row.sourceId) && S.basket.length < BASKET_MAX) {
-              S.basket.push({
-                source: 'youtube', id: row.sourceId, title: row.title || '',
-                author: row.author || '', duration: Number(row.duration) || 0,
-              });
-              addedYt += 1;
-            }
-          }
-          errors.push(...(data.errors || []));
-        }
-
-        for (const link of torrents) {
-          if (S.basket.length >= BASKET_MAX) {
-            errors.push('The basket is full.');
-            break;
-          }
-          try {
-            const data = await api('/api/search?q=' + encodeURIComponent(link));
-            const row = (data.accounts || [])[0];
-            if (!row) {
-              errors.push((data.errors && data.errors[0])
-                || ('No release found for ' + link));
-              continue;
-            }
-            const id = String(row.sourceId);
-            if (basketHas(row.source, id)) continue;
-            S.basket.push({
-              source: row.source, id,
-              title: row.title || '', author: row.author || '', duration: 0,
-            });
-            addedTorrent += 1;
-          } catch (err) {
-            errors.push(err.message);
-          }
-        }
-
-        if (other.length) errors.push('Not a supported link: ' + other[0]);
-
-        const added = addedYt + addedTorrent;
-        if (added) { S.collect = true; prefsSet(COLLECT_KEY, true); }
-        saveBasket();
-        if (S.results) renderResults();
-
-        const bits = [];
-        if (addedYt) bits.push(addedYt + ' YouTube');
-        if (addedTorrent) bits.push(addedTorrent + ' torrent');
-        YM.toast(added
-          ? 'Added ' + bits.join(' + ') + ' pick' + (added === 1 ? '' : 's') + ' to the card'
-          : 'Those were already in the card', added ? 'good' : '', 3200);
-
-        if (errors.length) {
-          out.innerHTML = `<span class="job-err">${esc(errors.slice(0, 4).join(' · '))}</span>`;
-        } else if (!added) {
-          out.textContent = 'Nothing new was added.';
-        } else {
-          modal.close();
-        }
-      } catch (err) {
-        out.innerHTML = `<span class="job-err">${esc(err.message)}</span>`;
-      } finally {
-        go.disabled = false;
-        go.textContent = 'Read the links';
-      }
+      // Use the same resolver as the main search bar so both paths produce
+      // the same result menu, card picks and messages.
+      modal.close();
+      const input = $('#libQuery');
+      if (input) input.value = text;
+      await runSearch(text);
     });
   }
 
@@ -3378,9 +3837,8 @@
       card.bg = null;
     }
 
-    if (design.title && project.name === 'Untitled sheet') {
-      project.name = design.title;
-      YM.UI.setProjectName(project.name);
+    if (design.title && project.name === 'Untitled sheet' && app.renameDocument) {
+      app.renameDocument(design.title, { history: false });
     }
 
     app.commit();
@@ -3427,19 +3885,21 @@
   }
 
   function openSettings(section) {
-    const cfg = S.config || { deepseek: {}, yoto: {}, library: {}, hoopla: {}, archive: {}, options: {}, torbox: {}, premiumize: {}, debrid: {}, abb: {}, mam: {}, youtube: {}, epic: {}, diagnostics: {} };
+    const cfg = S.config || { deepseek: {}, yoto: {}, library: {}, hoopla: {}, archive: {}, options: {}, torbox: {}, premiumize: {}, debrid: {}, abb: {}, mam: {}, youtube: {}, epic: {}, spotify: {}, diagnostics: {} };
     cfg.youtube = cfg.youtube || {};
     cfg.epic = cfg.epic || {};
+    cfg.spotify = cfg.spotify || {};
     cfg.diagnostics = cfg.diagnostics || {};
     let libraryDirty = false;
+    let spotifyDirty = false;
     const modal = YM.UI.modal({
       title: 'Settings',
       subtitle: 'Keys are stored outside the project folder and never shown again.',
       wide: true,
       onClose: () => {
-        if (!libraryDirty) return;
+        if (!libraryDirty && !spotifyDirty) return;
         if (S.results && S.query) runSearch(S.query);
-        loadLibbyLoans();
+        if (libraryDirty) loadLibbyLoans();
       },
       body: `
         <div class="settings">
@@ -3541,6 +4001,40 @@
                library and sign in with your card there — Hoopla remembers it.
                If your library offers Hoopla, signed-in results show what you can
                borrow; otherwise the full catalogue is still searchable.</p>
+          </section>
+
+          <section id="settingsSpotify">
+            <h3>Spotify</h3>
+            <div class="row">
+              <label>Sign-in</label>
+              <div class="inline">
+                <span class="tag" id="setSpotifyTag">checking…</span>
+                <button class="btn small" id="setSpotifyOpen" type="button">Open Spotify sign-in</button>
+                <button class="linkbtn" id="setSpotifyRefresh" type="button">Check again</button>
+              </div>
+            </div>
+            <div class="row two">
+              <div><label>Client ID (optional)</label>
+                <input id="setSpotifyId" value="${esc(cfg.spotify.clientId || '')}"
+                       placeholder="Spotify app Client ID" spellcheck="false" autocomplete="off"></div>
+              <div><label>Client Secret (optional)</label>
+                <input id="setSpotifySecret" type="password" value="" spellcheck="false"
+                       autocomplete="new-password"
+                       placeholder="${cfg.spotify.hasSecret ? '•••• saved' : 'Spotify app Client Secret'}"></div>
+            </div>
+            <div class="row">
+              <label>Market (two-letter country code)</label>
+              <input id="setSpotifyMarket" value="${esc(cfg.spotify.market || 'US')}"
+                     placeholder="US" maxlength="2" spellcheck="false"
+                     style="max-width:120px;text-transform:uppercase">
+            </div>
+            <p class="dim">Press <b>Open Spotify sign-in</b> and sign in to your
+               Spotify account in the window that opens — Spotify remembers it on
+               this PC. That sign-in powers both Spotify search and <b>Capture</b>
+               (which plays an item muted in the background and records it in real
+               time into a Yoto card). Client ID/Secret are optional: setting them
+               makes search use Spotify's official Web API instead of the signed-in
+               web page. They never replace the sign-in needed for Capture.</p>
           </section>
 
           <section>
@@ -4010,6 +4504,22 @@
         tag.textContent = 'unavailable';
       });
     };
+    const refreshSpotifyStatus = () => {
+      const tag = $('#setSpotifyTag', root);
+      if (!tag) return Promise.resolve();
+      return api('/api/spotify/status').then((st) => {
+        const signed = !!(st && st.signedIn);
+        const saved = !!(st && st.profileSaved);
+        tag.className = 'tag' + (signed ? ' good' : '');
+        tag.textContent = signed ? 'Signed in' : (saved ? 'Sign-in not finished' : 'Not signed in');
+        tag.title = signed
+          ? 'Spotify search and Capture will use this saved browser profile on this PC.'
+          : 'Open the Spotify window and sign in with your Spotify account.';
+      }).catch(() => {
+        tag.className = 'tag';
+        tag.textContent = 'unavailable';
+      });
+    };
 
     const libList = $('#setLibbyList', root);
     if (libList) libList.addEventListener('click', (e) => {
@@ -4077,10 +4587,18 @@
     });
     const hooplaRefresh = $('#setHooplaRefresh', root);
     if (hooplaRefresh) hooplaRefresh.addEventListener('click', refreshHooplaStatus);
+    const spotifyOpen = $('#setSpotifyOpen', root);
+    if (spotifyOpen) spotifyOpen.addEventListener('click', async () => {
+      await openSpotifyWindow('https://open.spotify.com/');
+      YM.toast('Sign in inside the Spotify window, then click Check again', '', 4200);
+    });
+    const spotifyRefresh = $('#setSpotifyRefresh', root);
+    if (spotifyRefresh) spotifyRefresh.addEventListener('click', refreshSpotifyStatus);
 
     renderLibbyList();
     loadLibbyStatus();
     refreshHooplaStatus();
+    refreshSpotifyStatus();
 
     /* ---- Help & feedback: redacted report, preview/copy, relay send ---- */
     const diagBox = $('#diagPreviewBox', root);
@@ -4431,6 +4949,18 @@
       if (ytPass) patch.youtube.password = ytPass;
       if (ytPassAlt) patch.youtube.passwordAlt = ytPassAlt;
 
+      // Spotify catalogue search: blanks never erase a saved Client Secret.
+      const spotifyId = $('#setSpotifyId', modal.root).value.trim();
+      const spotifySecret = $('#setSpotifySecret', modal.root).value.trim();
+      const spotifyMarket = ($('#setSpotifyMarket', modal.root).value.trim().toUpperCase() || 'US');
+      patch.spotify = { clientId: spotifyId, market: spotifyMarket };
+      if (spotifySecret) patch.spotify.clientSecret = spotifySecret;
+      if (spotifyId !== String(cfg.spotify.clientId || '')
+          || !!spotifySecret
+          || spotifyMarket !== String(cfg.spotify.market || 'US').toUpperCase()) {
+        spotifyDirty = true;
+      }
+
       try {
         applyConfig(await api('/api/config', { method: 'POST', body: JSON.stringify(patch) }));
         modal.close();
@@ -4442,7 +4972,8 @@
 
     if (section) {
       const targetSel = section === 'hoopla' ? '#settingsHoopla'
-        : (section === 'help' ? '#settingsHelp' : '#settingsLibrary');
+        : (section === 'help' ? '#settingsHelp'
+          : (section === 'spotify' ? '#settingsSpotify' : '#settingsLibrary'));
       const target = $(targetSel, root);
       if (target) setTimeout(() => {
         try { target.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ }

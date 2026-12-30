@@ -36,9 +36,9 @@ from pathlib import Path
 from typing import Any
 
 import requests
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
-from . import appinfo
+from . import appinfo, coverlab_review as review_sheets, coverlab_triage as triage
 
 
 MASTER_W = 720
@@ -59,7 +59,7 @@ PROVIDER_LABELS = {
 PROVIDER_PRIOR = {"apple-books": 0.98, "google-books": 0.96, "open-library": 0.94}
 ALLOWED_HOST_SUFFIXES = (
     "mzstatic.com", "books.google.com", "books.googleusercontent.com",
-    "covers.openlibrary.org", "openlibrary.org",
+    "covers.openlibrary.org", "openlibrary.org", "archive.org",
 )
 
 STATE_LABELS = {
@@ -305,8 +305,12 @@ def _title_similarity(card_title: str, candidate_title: str) -> float:
         return 1.0
     if a in b or b in a:
         shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
-        # A very short substring is weak evidence (“Bluey” inside every spin-off).
-        if len(shorter.split()) >= 2 or len(shorter) >= 18:
+        # A short shared prefix is not a match. "Field Trip" is in the target
+        # title, but it is a different Jarrett Lerner book; "Bluey" occurs in
+        # every spin-off. Only a near-complete overlap earns the containment
+        # score. Subtitle-like additions therefore need an explicit variant.
+        coverage = len(shorter.split()) / max(1, len(longer.split()))
+        if len(shorter.split()) >= 2 and coverage >= 0.80:
             return 0.965
     direct = SequenceMatcher(None, a, b).ratio()
     stop = {"the", "a", "an", "of", "and", "to", "in", "on", "for", "with"}
@@ -325,6 +329,8 @@ def _author_similarity(card_author: str, authors: list[str] | str) -> float | No
         return None
     if isinstance(authors, str):
         authors = [authors]
+    if not any(_plain(x) for x in authors or []):
+        return None
     a = _plain(card_names[0])
     best = 0.0
     for other in authors or []:
@@ -340,8 +346,31 @@ def _author_similarity(card_author: str, authors: list[str] | str) -> float | No
     return round(best, 4)
 
 
+_COLLECTION_MARKERS = re.compile(
+    r"\b(?:collected|collection|complete|stories|tales|treasury|anthology|"
+    r"omnibus|boxed|boxset|volumes?|series|bundle)\b", re.I,
+)
+
+
+def _collection_parent(card_title: str, candidate_title: str) -> bool:
+    """A collection can reasonably use the cover of the single work it contains.
+
+    Only the broader -> narrower direction qualifies. A generic series title
+    must not be silently assigned the cover of an arbitrary volume.
+    """
+    a = _plain(_base_title(card_title))
+    b = _plain(re.sub(r"\s*[\[(][^\])]*[\])]\s*$", "", candidate_title or "").strip())
+    if not a or not b or not _COLLECTION_MARKERS.search(a):
+        return False
+    return re.search(r"(?:^| )" + re.escape(b) + r"(?: |$)", a) is not None and len(b.split()) >= 2
+
+
 def score_metadata(card_title: str, card_author: str, candidate: dict) -> dict:
     ts = _title_similarity(card_title, candidate.get("title") or "")
+    match_type = "exact" if ts >= 0.985 else "close"
+    if ts < 0.90 and _collection_parent(card_title, candidate.get("title") or ""):
+        ts = 0.93
+        match_type = "collection-parent"
     aus = _author_similarity(card_author, candidate.get("authors") or [])
     prior = PROVIDER_PRIOR.get(candidate.get("provider") or "", 0.9)
     penalty = 0.0
@@ -354,14 +383,23 @@ def score_metadata(card_title: str, card_author: str, candidate: dict) -> dict:
     numbers_a = set(re.findall(r"\b\d+\b", base_title))
     numbers_b = set(re.findall(r"\b\d+\b", cand_norm))
     if numbers_a and numbers_b and not (numbers_a & numbers_b):
-        penalty += 0.08
+        # “Series #2” must not satisfy a different volume or a box-set “8”.
+        penalty += 0.20
+        ts = min(ts, 0.86)
+        match_type = "edition-conflict"
+    if not numbers_a and re.search(r"(?:#\s*\d+|\b(?:book|volume|vol\.?|no\.?)\s*\d+\b|\b\d+\s*$)", candidate_title, re.I):
+        # A numbered spin-off is not the unnumbered work on the card. Common
+        # anniversary ordinals (“40th”) do not match this digits-only rule.
+        penalty += 0.20
+        ts = min(ts, 0.86)
+        match_type = "edition-conflict"
     if aus is None:
         raw = 0.915 * ts + 0.085 * prior
     else:
         raw = 0.845 * ts + 0.085 * aus + 0.07 * prior
     raw = max(0.0, raw - penalty)
     return {"titleSim": round(ts, 4), "authorSim": aus, "relevance": round(100 * raw, 1),
-            "penalty": round(penalty, 3)}
+            "penalty": round(penalty, 3), "matchType": match_type}
 
 
 def _http_get(url: str, *, params=None, timeout=28):
@@ -466,6 +504,7 @@ def _search_openlibrary(title: str, author: str, limit: int = 20) -> list[dict]:
             "imageUrl": f"https://covers.openlibrary.org/b/id/{doc['cover_i']}-L.jpg?default=false",
             "infoUrl": "https://openlibrary.org" + str(doc.get("key") or ""),
             "description": "",
+            "languages": doc.get("language") or [],
         })
     return rows
 
@@ -512,6 +551,18 @@ def search_candidates(title: str, author: str, providers=None, per_provider_quer
                     # A raw fuzzy ratio of .80 is usually a different book, so
                     # require a near-exact title (or an accepted subtitle/containment).
                     if scored["titleSim"] < 0.90 or scored["relevance"] < 84:
+                        continue
+                    # An exact title from a different author is often a
+                    # different book or a retelling. Missing author metadata
+                    # is neutral; a conflicting credited author is not.
+                    if scored["authorSim"] is not None and scored["authorSim"] < 0.60:
+                        continue
+                    # Open Library work records can point at a translated
+                    # edition's scan. An English card title should not get a
+                    # Japanese/other-language cover just because the work
+                    # title itself matches in the metadata.
+                    langs = [str(x).lower() for x in row.get("languages") or []]
+                    if provider == "open-library" and langs and not any(x.startswith("eng") or x in ("en", "english") for x in langs):
                         continue
                     item = dict(row)
                     item.update(scored)
@@ -593,6 +644,16 @@ def _inspect_image(data: bytes) -> dict:
         w, h = im.size
         # Blank / near-uniform placeholder images are frequent in book feeds.
         std = ImageStat.Stat(im.convert("L")).stddev[0]
+        mean_luma = ImageStat.Stat(im.convert("L")).mean[0]
+        r, g, b = im.split()
+        chroma = ImageChops.lighter(ImageChops.difference(r, g), ImageChops.difference(g, b))
+    # Google Books regularly serves a large white PNG that literally says
+    # "image not available". It is 1280 x 1670 and passes basic resolution
+    # checks. Reject it by its pure greyscale, nearly white field and
+    # low-contrast lettering before it can become a fake card cover.
+    placeholder = bool(mean_luma > 235 and chroma.getextrema()[1] <= 3 and std < 40)
+    if placeholder:
+        raise ValueError("placeholder image (generic 'image not available'), not book artwork")
     if fmt not in {"JPEG", "PNG", "WEBP"}:
         raise ValueError(f"image format {fmt or 'unknown'} cannot be stored")
     if w < 220 or h < 260:
@@ -649,6 +710,8 @@ def _download_candidate(candidate: dict) -> tuple[dict | None, str]:
             "titleSim": candidate.get("titleSim"),
             "authorSim": candidate.get("authorSim"),
             "relevance": candidate.get("relevance"),
+            "matchType": candidate.get("matchType") or "exact",
+            "languages": candidate.get("languages") or [],
             "printQuality": _print_quality(meta["width"], meta["height"]),
             "note": "Downloaded artwork; publisher/author retains all rights. Local personal print reference.",
         }
@@ -687,7 +750,11 @@ def collect_project(pid: str, *, refresh: bool = True, per_provider: int = 2, to
         prov = cand.get("provider") or ""
         if (prov, cand.get("externalId")) in seen_keys or cand.get("imageUrl") in seen_urls:
             continue
-        if per_counts.get(prov, 0) >= max(0, int(per_provider)):
+        # Open Library's work-to-cover mapping is less reliable and its L
+        # renditions are often scans below print size. Use it as one alternate
+        # viewpoint per card, not a second helping of the same risk.
+        provider_limit = 1 if prov == "open-library" else max(0, int(per_provider))
+        if per_counts.get(prov, 0) >= provider_limit:
             continue
         if len(existing) + new_count >= max(0, int(total)):
             break
@@ -826,6 +893,76 @@ def _portrait_art(im: Image.Image) -> Image.Image:
     return _sharpen_resize(out) if min(im.size) < MASTER_H else out
 
 
+def _detect_packaging_trim(im: Image.Image) -> dict | None:
+    """Conservatively spot a square book cover boxed inside audiobook bands.
+
+    Many audio editions wrap the real cover in a bright header/footer carrying
+    distributor marks and "UNABRIDGED". When both a top header and a bottom
+    band are clearly present, returning their inner boundary lets the lab make
+    a second, honest treatment from the remaining genuine artwork. Ambiguous
+    or one-sided borders are left alone.
+    """
+    src = im.convert("RGB")
+    scale = min(1.0, 132 / max(1, src.width))
+    small = src.resize((max(1, round(src.width * scale)), max(1, round(src.height * scale))), Image.Resampling.BILINEAR)
+    w, h = small.size
+    if h < 60:
+        return None
+    rows = []
+    for y in range(h):
+        st = ImageStat.Stat(small.crop((0, y, w, y + 1)))
+        mean = st.mean
+        luma = .299 * mean[0] + .587 * mean[1] + .114 * mean[2]
+        chroma = max(mean) - min(mean)
+        rows.append((luma, chroma))
+
+    # Top: a colourful/photo header ends where the light interior first
+    # becomes continuous. Covers that already start light have top = 0.
+    top = next((y for y, (luma, chroma) in enumerate(rows) if luma > 202 and chroma < 46), 0)
+    if not (max(3, int(h * .025)) <= top <= int(h * .15)):
+        return None
+    # At least a few rows just below the boundary should also be light, so a
+    # stray bright row in artwork cannot be mistaken for a band edge.
+    if sum(1 for luma, chroma in rows[top:min(h, top + 5)] if luma > 185 and chroma < 58) < 3:
+        return None
+
+    # Bottom: follow the saturated/graphic band up from the lower edge using
+    # its side margins (book title/lettering in the middle does not disturb it).
+    margin = max(2, int(w * .07))
+    def edge_rgb(y):
+        pixels = list(small.crop((0, y, margin, y + 1)).get_flattened_data()) + list(small.crop((w - margin, y, w, y + 1)).get_flattened_data())
+        n = max(1, len(pixels))
+        return tuple(sum(p[i] for p in pixels) / n for i in range(3))
+    edge_samples = [edge_rgb(h - 1 - i) for i in range(3)]
+    border = tuple(sum(sample[i] for sample in edge_samples) / len(edge_samples) for i in range(3))
+    bottom = h - 1
+    # Fixed-width bottom bar. Stop at the first row whose margins stop matching
+    # the bottom colour; the detected start is inclusive.
+    while bottom > top + int(h * .55):
+        color = edge_rgb(bottom - 1)
+        dist = sum((color[i] - border[i]) ** 2 for i in range(3)) ** .5
+        if dist > 52:
+            break
+        bottom -= 1
+    gap = h - bottom
+    if not (max(3, int(h * .025)) <= gap <= int(h * .12)):
+        return None
+    removed = (top + gap) / h
+    if not (.04 <= removed <= .175):
+        return None
+    # The bottom bar should be reasonably colourful/graphic, not just a white
+    # page margin. Real interior margins are typically light and unsaturated.
+    bl, bc = rows[h - 1]
+    if bc < 18 or bl > 224:
+        return None
+    top_y = round(top * src.height / h)
+    bottom_y = round(bottom * src.height / h)
+    if bottom_y - top_y < int(src.height * .70):
+        return None
+    return {"top": top_y, "bottom": int(src.height - bottom_y),
+            "box": [0, top_y, src.width, bottom_y], "removedFraction": round(removed, 4)}
+
+
 def _draw_tracked(draw: ImageDraw.ImageDraw, xy, text: str, font, fill, tracking: float = 0.0, anchor=None) -> float:
     """Draw text with optional tracking; return its rendered width."""
     if not tracking:
@@ -881,17 +1018,33 @@ def _draw_cover_type(im: Image.Image, title: str, author: str, *, from_top=True,
     for y in range(0, 285):
         a = int(158 * (1 - y / 285) ** 1.55)
         draw.line([(0, y), (MASTER_W, y)], fill=(17, 21, 31, a))
-    # Title: choose a serif size that fits in at most three lines.
+    # Keep a short title on one confident line when it fits at display size.
+    # Otherwise prefer two balanced lines over a huge three-line stack that
+    # would run down into the illustration. Only very long titles use three.
     chosen = None
-    for size in (88, 80, 72, 64, 56, 48, 42, 36):
+    for size in (88, 80, 72, 64, 60, 56, 52, 48):
         font = _font("title", size)
         lines = _wrap_for_font(draw, title, font, maxw)
-        if len(lines) <= 3 or size == 36:
+        if len(lines) == 1:
             chosen = (font, lines, size)
             break
+    if chosen is None:
+        for size in (76, 72, 68, 64, 60, 56, 52):
+            font = _font("title", size)
+            lines = _wrap_for_font(draw, title, font, maxw)
+            if len(lines) <= 2:
+                chosen = (font, lines, size)
+                break
+    if chosen is None:
+        for size in (60, 54, 48, 42, 36):
+            font = _font("title", size)
+            lines = _wrap_for_font(draw, title, font, maxw)
+            if len(lines) <= 3 or size == 36:
+                chosen = (font, lines, size)
+                break
     font, lines, size = chosen
     leading = int(size * 1.05)
-    y = 66
+    y = 66 if len(lines) == 1 else 54
     for line in lines[:3]:
         # Soft shadow, then the actual cream lettering.
         w = float(draw.textlength(line, font=font))
@@ -967,7 +1120,13 @@ def _ambient_art(im: Image.Image, *, title: str = "", author: str = "", set_type
 def _master_warnings(kind: str, src: dict, *, crop_loss: float = 0.0) -> list[str]:
     out: list[str] = []
     w, h = int(src.get("width") or 0), int(src.get("height") or 0)
-    if w and h and min(w / MASTER_W, h / MASTER_H) < 0.82:
+    limited = bool(w and h and min(w / MASTER_W, h / MASTER_H) < 0.82)
+    if src.get("provider") == "open-library":
+        text = f"Open Library scan ({w} × {h} px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language."
+        if limited:
+            text += " This scan is below 720 × 1141 and was enlarged for the print master."
+        out.append(text)
+    elif limited:
         out.append(f"Limited source: {w} × {h} px was enlarged for the 720 × 1141 print master; it may look softer at card size.")
     if kind == "portrait" and crop_loss > 0.115:
         out.append(f"Heavy centre crop: fitting the {w} × {h} source discards about {round(crop_loss * 100)}% of one dimension. Inspect title, characters and edges.")
@@ -975,6 +1134,8 @@ def _master_warnings(kind: str, src: dict, *, crop_loss: float = 0.0) -> list[st
         out.append("Designed ambient wrap: keeps the whole square-ish artwork; this is not a published portrait cover.")
     if src.get("provider") in PROVIDERS:
         out.append("Metadata matched automatically; printed title/author/edition have not been OCR-verified.")
+    if src.get("matchType") == "collection-parent":
+        out.insert(0, "Related collection cover: this is the cover of a single work contained in the collection, not an exact collected-edition cover. Confirm it represents your card.")
     return out
 
 
@@ -992,6 +1153,7 @@ def _render_one(pid: str, p: dict, source: dict, kind: str) -> dict:
     rel = f"treatments/{tid}.jpg"
     src_im = _open_asset(pdir, source["relPath"])
     w, h = src_im.size
+    original_w, original_h = w, h
     aspect = w / h
     if kind == "portrait":
         out = _portrait_art(src_im)
@@ -1002,6 +1164,19 @@ def _render_one(pid: str, p: dict, source: dict, kind: str) -> dict:
         else:
             summary = "Portrait print master made by a centre crop; compare the title, characters and edges carefully."
         warnings = _master_warnings(kind, source, crop_loss=crop_loss)
+    elif kind == "trimmed":
+        trim = _detect_packaging_trim(src_im)
+        if not trim:
+            raise CoverLabError("No clear audiobook packaging bands were detected on this source.", 409)
+        cropped = src_im.crop(tuple(trim["box"]))
+        out = _portrait_art(cropped)
+        aspect = cropped.width / cropped.height
+        crop_loss = _cover_fit_fraction(aspect)
+        label = "Trimmed packaging portrait"
+        summary = "Removed the coloured audiobook header and footer, then fitted the remaining real artwork to the card."
+        warnings = [f"Automatic packaging trim removed {trim['top']} px from the top and {trim['bottom']} px from the bottom of the source. Inspect the title and illustration edges for accidental loss."]
+        warnings += _master_warnings("portrait", source, crop_loss=crop_loss)
+        w, h = cropped.size
     elif kind == "ambient":
         out = _ambient_art(src_im)
         crop_loss = 0.0
@@ -1018,13 +1193,15 @@ def _render_one(pid: str, p: dict, source: dict, kind: str) -> dict:
         "sourceId": source["id"], "sourceProvider": source.get("provider") or "",
         "sourceProviderLabel": source.get("providerLabel") or "",
         "sourceTitle": source.get("title") or "",
-        "sourceWidth": w, "sourceHeight": h,
+        "sourceWidth": original_w, "sourceHeight": original_h,
+        "effectiveWidth": w, "effectiveHeight": h,
         "width": MASTER_W, "height": MASTER_H,
         "relPath": rel, "mime": "image/jpeg", "bytes": dest.stat().st_size,
         "sha256": _file_sha(dest), "createdAt": now,
         "relevance": source.get("relevance"), "printQuality": source.get("printQuality"),
         "rankScore": source.get("rankScore"),
         "cropLoss": round(crop_loss, 4), "upscaled": bool(min(w / MASTER_W, h / MASTER_H) < 0.995),
+        "trim": trim if kind == "trimmed" else None,
         "sharpness": _sharpness(out), "summary": summary, "warnings": warnings,
         "provenanceUrl": source.get("infoUrl") or "", "sourceUrl": source.get("sourceImageUrl") or "",
         "generator": "coverlab-deterministic",
@@ -1053,6 +1230,11 @@ def build_treatments(pid: str, *, force: bool = False, max_ambient: int = 3) -> 
         # cropped too, but its heavy loss warning keeps that an informed choice.
         if aspect >= 0.55:
             jobs.append("portrait")
+            try:
+                if _detect_packaging_trim(Image.open(_asset_path(pdir, source["relPath"])).convert("RGB")):
+                    jobs.append("trimmed")
+            except Exception:
+                pass
         # Square and landscape illustrations are the ambient-wrap cases.
         # A genuine portrait cover does not need an inset field behind it.
         if 0.82 <= aspect <= 1.40 and ambient_count < max_ambient:
@@ -1093,7 +1275,7 @@ def build_treatments(pid: str, *, force: bool = False, max_ambient: int = 3) -> 
     return project_view(_load(pid))
 
 
-def choose_treatment(pid: str, tid: str) -> dict:
+def choose_treatment(pid: str, tid: str, note: str = "") -> dict:
     with _LOCK:
         p = _load(pid)
         target = next((t for t in p.get("treatments") or [] if t.get("id") == tid), None)
@@ -1103,86 +1285,333 @@ def choose_treatment(pid: str, tid: str) -> dict:
             raise CoverLabError("Restore a rejected candidate before choosing it.", 409)
         p["chosenTreatmentId"] = tid
         p["chosenAt"] = utcnow()
-        _event(p, "chosen", treatmentId=tid, treatmentKind=target.get("kind"), sourceId=target.get("sourceId"))
+        if note:
+            target["selectionNote"] = _clean_text(note, 500)
+        _event(p, "chosen", treatmentId=tid, treatmentKind=target.get("kind"), sourceId=target.get("sourceId"),
+               note=_clean_text(note, 500))
         _save(p)
     return project_view(_load(pid))
 
 
-def reject_treatment(pid: str, tid: str, rejected: bool = True) -> dict:
+def reject_treatment(pid: str, tid: str, rejected: bool = True, note: str = "") -> dict:
     with _LOCK:
         p = _load(pid)
         target = next((t for t in p.get("treatments") or [] if t.get("id") == tid), None)
         if not target:
             raise CoverLabError("That portrait candidate no longer exists.", 404)
         target["rejected"] = bool(rejected)
+        if rejected:
+            target["reviewNote"] = _clean_text(note, 500)
+        else:
+            target.pop("reviewNote", None)
         if rejected and p.get("chosenTreatmentId") == tid:
             p["chosenTreatmentId"] = ""
-        _event(p, "rejected" if rejected else "restored", treatmentId=tid)
+        _event(p, "rejected" if rejected else "restored", treatmentId=tid, note=_clean_text(note, 500))
         _save(p)
     return project_view(_load(pid))
+
+
+AGENT_ACTOR = "mcp-agent"
+AGENT_ACTIONS = ("recommend", "reject", "restore")
+AGENT_REASON_MAX = 400
+
+
+def _decision_payload(p: dict, action: str, changed: bool) -> dict:
+    tri = triage.triage_project(p)
+    queue_counts = triage.overview(list_projects())["counts"]
+    return {
+        "ok": True,
+        "projectId": p.get("id"),
+        "action": action,
+        "changed": bool(changed),
+        "disposition": tri["disposition"],
+        "reasonCodes": tri["reasonCodes"],
+        "recommendedTreatmentId": tri.get("recommendedTreatmentId"),
+        "recommendationOrigin": tri.get("recommendationOrigin"),
+        "chosenTreatmentId": p.get("chosenTreatmentId") or None,
+        "counts": {"active": tri["activeCount"], "rejected": tri["rejectedCount"]},
+        "queueCounts": queue_counts,
+    }
+
+
+def provisional_decide(pid: str, action: str, treatment_id: str, reason: str = "") -> dict:
+    """Record an agent's provisional recommendation or review flag.
+
+    This is deliberately separate from ``choose_treatment``.  The MCP-facing
+    action never accepts a print choice, never clears or replaces ``chosen``,
+    and refuses to touch a settled project or a deterministic clear draft.
+    """
+    act = str(action or "").strip().lower()
+    if act not in AGENT_ACTIONS:
+        raise CoverLabError("Agent action must be recommend, reject or restore.", 400)
+    tid = str(treatment_id or "").strip()
+    if not tid or len(tid) > 120 or not SAFE_ID.match(tid):
+        raise CoverLabError("A valid treatmentId is required.", 400)
+    raw_reason = re.sub(r"\s+", " ", str(reason or "")).strip()
+    if len(raw_reason) > AGENT_REASON_MAX:
+        raise CoverLabError(f"Keep the review reason to {AGENT_REASON_MAX} characters or fewer.", 400)
+    note = _clean_text(raw_reason, AGENT_REASON_MAX)
+    if act == "reject" and len(note) < 3:
+        raise CoverLabError("Give a short concrete reason for rejecting a candidate.", 400)
+    if note and len(note) < 3:
+        raise CoverLabError("A review reason must be a short phrase, not one character.", 400)
+
+    with _LOCK:
+        p = _load(pid)
+        current = triage.triage_project(p)
+        if current.get("settled"):
+            raise CoverLabError(
+                "This card already has a user-chosen master. Agent decisions cannot change or re-open it.",
+                409,
+            )
+        blocked = current.get("disposition") == "blocked_ambiguous"
+        if not blocked and current.get("disposition") == "draft_ready" and current.get("recommendationOrigin") == "deterministic":
+            raise CoverLabError(
+                "This clear cover is already a deterministic draft for user acceptance. No agent decision is needed or allowed.",
+                409,
+            )
+        target = next((t for t in p.get("treatments") or [] if t.get("id") == tid), None)
+        if target is None:
+            raise CoverLabError(
+                "That treatmentId is stale or does not belong to this project. Read the project again before acting.",
+                404,
+            )
+        if blocked:
+            # Stopping is the rule. The one reversible exception is undoing a
+            # rejection this MCP actor just recorded (otherwise rejecting the
+            # only finalist would make reject -> restore impossible).
+            repeat_reject = bool(act == "reject" and target.get("rejected") and target.get("reviewedBy") == AGENT_ACTOR)
+            if (act != "restore" and not repeat_reject) or target.get("reviewedBy") != AGENT_ACTOR:
+                raise CoverLabError(
+                    "This card is blocked for user direction. An agent cannot force a recommendation or a match on it; only restore of an agent-recorded rejection can undo that flag.",
+                    409,
+                )
+        chosen_before = p.get("chosenTreatmentId") or ""
+        rec = p.get("provisionalRecommendation")
+        rec_id = str(rec.get("treatmentId") or "") if isinstance(rec, dict) else ""
+        changed = False
+
+        if act == "recommend":
+            if target.get("rejected"):
+                raise CoverLabError("Restore a rejected candidate before recommending it.", 409)
+            if rec_id != tid:
+                p["provisionalRecommendation"] = {
+                    "treatmentId": tid,
+                    "reason": note,
+                    "actor": AGENT_ACTOR,
+                    "at": utcnow(),
+                    "previousTreatmentId": rec_id or None,
+                }
+                _event(p, "agent-recommended", treatmentId=tid, note=note,
+                       actor=AGENT_ACTOR, previousTreatmentId=rec_id or None)
+                changed = True
+        elif act == "reject":
+            if not target.get("rejected"):
+                target["rejected"] = True
+                target["reviewNote"] = note
+                target["reviewedBy"] = AGENT_ACTOR
+                target["reviewedAt"] = utcnow()
+                if rec_id == tid:
+                    p.pop("provisionalRecommendation", None)
+                _event(p, "agent-rejected", treatmentId=tid, note=note, actor=AGENT_ACTOR)
+                changed = True
+        else:  # restore
+            if target.get("rejected"):
+                previous_note = _clean_text(target.get("reviewNote") or "", 500)
+                target["rejected"] = False
+                for key in ("reviewNote", "reviewedBy", "reviewedAt"):
+                    target.pop(key, None)
+                _event(p, "agent-restored", treatmentId=tid, actor=AGENT_ACTOR,
+                       previousNote=previous_note)
+                changed = True
+
+        if (p.get("chosenTreatmentId") or "") != chosen_before:  # defensive invariant
+            raise CoverLabError("Internal refusal: an agent review action tried to change the chosen master.", 500)
+        if changed:
+            _save(p)
+    return _decision_payload(p, act, changed)
+
+
+def review_sheet(pid: str, *, mode: str = "contact", treatment_id: str = "") -> dict:
+    """Return a cached Pillow review image for one flagged exception card."""
+    with _LOCK:
+        p = _load(pid)
+        tri = triage.triage_project(p)
+        if tri.get("settled") or tri.get("disposition") == "draft_ready":
+            raise CoverLabError(
+                "Review sheets are only for flagged exception cards. Clear drafts are for the user UI; do not inspect them in the agent loop.",
+                409,
+            )
+        try:
+            return review_sheets.build_review(
+                p, _pdir(pid), data_root() / "review-cache",
+                mode=mode, treatment_id=treatment_id,
+            )
+        except review_sheets.ReviewSheetError as exc:
+            raise CoverLabError(str(exc), exc.status)
 
 
 def add_generated_original(pid: str, generated_path: Path, *, prompt: str, engine: str,
                            label: str = "Local original illustration", seed: int | None = None,
                            notes: str = "") -> dict:
-    """Store a Qwen/H3 original illustration as an honest, labelled treatment.
+    """Store a native portrait generated original as a full-bleed print master.
 
-    The model supplies illustration only. The title and author are typeset by
-    Pillow on the non-critical top band; no model-rendered lettering is relied on.
+    The model must produce tall portrait artwork, not a square that is later
+    padded or blurred into a portrait card. The painting covers every pixel of
+    the 720 x 1141 master; only the title/author typography is overlaid.
+
+    Square concept art belongs in the generation/archive folder. Passing it
+    here raises an error instead of silently producing the old bordered
+    ambient-wrap layout.
     """
     p = _load(pid)
     with Image.open(generated_path) as raw:
         raw.load()
-        art = ImageOps.exif_transpose(raw).convert("RGB")
-    # Local icon models return square work. Enlarge with Lanczos only as a
-    # background source; the sharp type is drawn natively at print resolution.
-    if max(art.size) < 720:
-        art = art.resize((round(art.width * 720 / max(art.size)), round(art.height * 720 / max(art.size))), Image.Resampling.LANCZOS)
-    composed = _ambient_art(art, set_type=False)
+        raw_art = ImageOps.exif_transpose(raw).convert("RGB")
+    raw_width, raw_height = raw_art.size
+    raw_aspect = raw_width / max(1, raw_height)
+    target_aspect = MASTER_W / MASTER_H
+    if not 0.59 <= raw_aspect <= 0.68:
+        raise CoverLabError(
+            "Generated originals must be portrait artwork close to the card ratio "
+            f"(got {raw_width} × {raw_height}). Square concept art must be painted out "
+            "to a portrait image first; it is not placed on a blurred field.", 422)
+    # The model has already painted the complete tall scene. Fit that whole
+    # rectangle edge-to-edge to the exact print master; the tiny aspect trim is
+    # only resampling/cropping, never an added panel or an ambient wrap.
+    composed = _portrait_art(raw_art)
+    art_crop_loss = _cover_fit_fraction(raw_aspect)
     composed = _draw_cover_type(composed, p.get("title") or "", p.get("author") or "")
-    key = f"original|{engine}|{seed}|{_sha(prompt.encode('utf-8'))[:10]}|{RECIPE_VERSION}"
+    key = f"original-fullbleed|{engine}|{seed}|{_sha(prompt.encode('utf-8'))[:10]}|{RECIPE_VERSION}"
     tid = "t-orig-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
     rel = f"treatments/{tid}.jpg"
     dest = _pdir(pid) / rel
     # Keep raw generated art beside the lab project for honest re-review.
     raw_rel = f"treatments/{tid}-raw.png"
     raw_dest = _pdir(pid) / raw_rel
-    if not raw_dest.exists():
-        art.save(raw_dest, "PNG")
+    raw_dest.parent.mkdir(parents=True, exist_ok=True)
+    # Preserve the clean portrait painting (no lettering) for honest re-review.
+    raw_art.save(raw_dest, "PNG")
     _save_master(composed, dest)
     now = utcnow()
     treatment = {
         "id": tid, "kind": "original", "kindLabel": label, "recipe": RECIPE_VERSION,
         "sourceId": "", "sourceProvider": "local-model", "sourceProviderLabel": engine,
-        "sourceTitle": "Generated illustration", "sourceWidth": art.width, "sourceHeight": art.height,
+        "sourceTitle": "Generated illustration", "sourceWidth": raw_width, "sourceHeight": raw_height,
         "width": MASTER_W, "height": MASTER_H, "relPath": rel, "rawRelPath": raw_rel,
         "mime": "image/jpeg", "bytes": dest.stat().st_size, "sha256": _file_sha(dest),
-        "createdAt": now, "cropLoss": 0.0, "upscaled": art.width < MASTER_W,
+        "createdAt": now, "cropLoss": round(art_crop_loss, 4),
+        "upscaled": bool(min(raw_width / MASTER_W, raw_height / MASTER_H) < 0.995),
         "sharpness": _sharpness(composed),
-        "summary": "A new illustration generated by the local model, with crisp Pillow-typeset title and author.",
+        "summary": f"Native portrait art painted at {raw_width} × {raw_height}, fitted edge-to-edge to the 720 × 1141 master with no border or blurred field. Title and author are Pillow-typeset over the artwork.",
         "warnings": [
             "Original generated illustration — not a published cover or a faithful scan.",
             "Check character anatomy, spelling and whether this art suits the story before printing.",
-            "Typography is deterministic Pillow layout; title and author should be proofread at card size.",
+            "The illustration fills the card edge-to-edge; the title is overlaid typography, not model-generated lettering. Proofread it at card size.",
+            "The portrait painting was resampled to the exact 720 × 1141 print master; inspect fine detail before printing.",
         ],
         "prompt": prompt, "seed": seed, "generator": engine, "titleOverlay": True,
+        "fullBleed": True, "ambientWrap": False,
         "note": "Generated locally for this personal card project. No publisher endorsement implied.",
     }
     with _LOCK:
         p = _load(pid)
         p.setdefault("treatments", [])
+        # Replace the superseded square/ambient version of the original. It is
+        # still in the archived generation history, not a selectable card cover.
+        old_ids = {t.get("id") for t in p["treatments"] if t.get("kind") == "original" and t.get("id") != tid}
+        if old_ids:
+            p["treatments"] = [t for t in p["treatments"] if t.get("id") not in old_ids]
+            if p.get("chosenTreatmentId") in old_ids:
+                p["chosenTreatmentId"] = tid
         idx = next((i for i, t in enumerate(p["treatments"]) if t.get("id") == tid), None)
         if idx is None:
             # Originals go after retrieved-cover treatments unless chosen.
             p["treatments"].append(treatment)
         else:
-            treatment["rejected"] = bool(p["treatments"][idx].get("rejected"))
+            previous = p["treatments"][idx]
+            for flag in ("rejected", "reviewNote", "selectionNote"):
+                if flag in previous:
+                    treatment[flag] = previous[flag]
             p["treatments"][idx] = treatment
+        # Recomposing the same raw illustration (for example after a typography
+        # refinement) updates its one provenance entry rather than pretending
+        # that local inference ran again.
+        runs = [r for r in p.get("generationRuns") or [] if r.get("treatmentId") not in old_ids | {tid}]
+        runs.append({
+            "at": now, "engine": engine, "treatmentId": tid, "prompt": prompt,
+            "seed": seed, "notes": notes, "rawRelPath": raw_rel,
+        })
+        p["generationRuns"] = runs
+        _event(p, "original-generated", treatmentId=tid, engine=engine, fullBleed=True,
+               rawWidth=raw_width, rawHeight=raw_height)
+        _save(p)
+    return project_view(_load(pid))
+
+
+def add_composed_original(pid: str, master_path: Path, *, label: str, engine: str,
+                          prompt: str, seed: int | None = None, raw_path: Path | None = None,
+                          notes: str = "") -> dict:
+    """Register an already-composed, full-bleed local original in a lab project.
+
+    This is the library studio's admission path. Unlike add_generated_original,
+    the supplied master already contains its final crisp typography, so it is
+    stored as-is. The painting is never padded, framed or put on an ambient
+    field. The optional clean raw stays beside the treatment for honest review.
+    This helper never chooses, approves, exports or publishes anything.
+    """
+    with Image.open(master_path) as raw_im:
+        raw_im.load()
+        master = raw_im.convert("RGB")
+    if master.size != (MASTER_W, MASTER_H):
+        raise CoverLabError("A composed original must be an exact 720 × 1141 RGB master.", 422)
+    with _LOCK:
+        p = _load(pid)
+        key = f"composed-original|{engine}|{seed}|{_sha(str(master_path).encode('utf-8'))[:8]}|{RECIPE_VERSION}"
+        tid = "t-orig-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+        rel = f"treatments/{tid}.jpg"
+        dest = _pdir(pid) / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        _save_master(master, dest)
+        raw_rel = ""
+        raw_width = raw_height = None
+        if raw_path is not None and Path(raw_path).is_file():
+            with Image.open(raw_path) as ropen:
+                ropen.load()
+                raw_art = ImageOps.exif_transpose(ropen).convert("RGB")
+                raw_width, raw_height = raw_art.size
+            raw_rel = f"treatments/{tid}-raw.png"
+            raw_art.save(_pdir(pid) / raw_rel, "PNG")
+        now = utcnow()
+        treatment = {
+            "id": tid, "kind": "original", "kindLabel": label, "recipe": RECIPE_VERSION,
+            "sourceId": "", "sourceProvider": "local-model", "sourceProviderLabel": engine,
+            "sourceTitle": "Original artwork composed for this card",
+            "sourceWidth": raw_width or MASTER_W, "sourceHeight": raw_height or MASTER_H,
+            "width": MASTER_W, "height": MASTER_H, "relPath": rel, "mime": "image/jpeg",
+            "bytes": dest.stat().st_size, "sha256": _file_sha(dest), "createdAt": now,
+            "cropLoss": 0.0 if raw_path is None else round(_cover_fit_fraction(raw_width / raw_height), 4),
+            "upscaled": False if raw_path is None else bool(min(raw_width / MASTER_W, raw_height / MASTER_H) < .995),
+            "sharpness": _sharpness(master),
+            "summary": "Original full-bleed cover artwork made for this card. Every pixel of the master is finished art or designed typography; there is no border, inset panel, blurred field or letterbox.",
+            "warnings": [
+                "Original artwork — not a published cover or a faithful scan of one.",
+                "Check the spelling, edition details, anatomy and all small lettering at real print size.",
+            ],
+            "prompt": prompt, "seed": seed, "generator": engine,
+            "titleOverlay": True, "fullBleed": True, "ambientWrap": False,
+            "note": "Generated locally for this personal card project. No publisher endorsement implied.",
+        }
+        if raw_rel:
+            treatment["rawRelPath"] = raw_rel
+        p.setdefault("treatments", [])
+        p["treatments"] = [t for t in p["treatments"] if t.get("id") != tid]
+        p["treatments"].append(treatment)
         p.setdefault("generationRuns", []).append({
             "at": now, "engine": engine, "treatmentId": tid, "prompt": prompt,
             "seed": seed, "notes": notes, "rawRelPath": raw_rel,
         })
-        _event(p, "original-generated", treatmentId=tid, engine=engine)
+        _event(p, "original-generated", treatmentId=tid, engine=engine, fullBleed=True)
         _save(p)
     return project_view(_load(pid))
 
@@ -1244,6 +1673,9 @@ def project_view(p: dict) -> dict:
         "rejected": sum(1 for t in treatments if t.get("rejected")),
         "providers": len({s.get("provider") for s in sources}),
     }
+    out["triage"] = triage.triage_project(p)
+    out["recommendedTreatmentId"] = out["triage"].get("recommendedTreatmentId")
+    out["recommendationOrigin"] = out["triage"].get("recommendationOrigin")
     return out
 
 
@@ -1254,6 +1686,12 @@ def _summary(p: dict) -> dict:
         hero_url = hero["url"]
         hero_kind = "treatment"
         hero_label = hero.get("kindLabel") or ""
+    elif view["state"] == "needs-original" and view.get("baseline"):
+        # All candidates were rejected (or none matched). Show the prior
+        # starting-point art, not a rejected scan, on a card that needs work.
+        hero_url = view["baseline"]["url"]
+        hero_kind = "baseline"
+        hero_label = "Previous master · needs new artwork"
     elif view["sources"]:
         hero_url = view["sources"][0]["url"]
         hero_kind = "source"
@@ -1274,6 +1712,9 @@ def _summary(p: dict) -> dict:
         "baseline": view.get("baseline"), "updatedAt": view.get("updatedAt"),
         "searchedAt": view.get("searchedAt"), "lastRun": view.get("lastRun"),
         "topTreatment": next((t for t in view["treatments"] if not t.get("rejected")), None),
+        "triage": view["triage"],
+        "recommendedTreatmentId": view["recommendedTreatmentId"],
+        "recommendationOrigin": view["recommendationOrigin"],
     }
 
 
@@ -1308,6 +1749,7 @@ def overview() -> dict:
                    "cardMm": [53.98, 85.60]},
         "providers": [{"id": k, "label": PROVIDER_LABELS[k]} for k in PROVIDERS],
         "recipe": RECIPE_VERSION,
+        "triage": triage.overview(projects),
         "privacy": "Candidates are fetched from public book catalogues. Accounts, library loans and Yoto credentials are never used. No card is changed or uploaded by this lab.",
     }
 
@@ -1384,6 +1826,26 @@ def dispatch(method: str, path: str, query: dict | None = None, body: Any = None
     if m and method == "GET":
         target, mime = asset_path(urllib.parse.unquote(m.group(1)), urllib.parse.unquote(m.group(2)))
         return {"__file__": target, "mime": mime}
+    m = re.match(r"^/api/coverlab/projects/([^/]+)/director/review-sheet$", path)
+    if m and method == "GET":
+        pid = urllib.parse.unquote(m.group(1))
+        q = query or {}
+        mode = q.get("mode") or "contact"
+        treatment_id = q.get("treatmentId") or ""
+        if isinstance(mode, list):
+            mode = mode[0] if mode else "contact"
+        if isinstance(treatment_id, list):
+            treatment_id = treatment_id[0] if treatment_id else ""
+        return review_sheet(pid, mode=str(mode), treatment_id=str(treatment_id))
+    m = re.match(r"^/api/coverlab/projects/([^/]+)/director/decide$", path)
+    if m and method == "POST":
+        pid = urllib.parse.unquote(m.group(1))
+        return provisional_decide(
+            pid,
+            str(body.get("action") or ""),
+            str(body.get("treatmentId") or ""),
+            str(body.get("reason") or ""),
+        )
     m = re.match(r"^/api/coverlab/projects/([^/]+)$", path)
     if m:
         pid = urllib.parse.unquote(m.group(1))
@@ -1408,10 +1870,10 @@ def dispatch(method: str, path: str, query: dict | None = None, body: Any = None
     m = re.match(r"^/api/coverlab/projects/([^/]+)/choose$", path)
     if m and method == "POST":
         pid = urllib.parse.unquote(m.group(1))
-        return {"ok": True, "project": choose_treatment(pid, str(body.get("treatmentId") or ""))}
+        return {"ok": True, "project": choose_treatment(pid, str(body.get("treatmentId") or ""), str(body.get("note") or ""))}
     m = re.match(r"^/api/coverlab/projects/([^/]+)/treatments/([^/]+)/reject$", path)
     if m and method == "POST":
         return {"ok": True, "project": reject_treatment(
             urllib.parse.unquote(m.group(1)), urllib.parse.unquote(m.group(2)),
-            bool(body.get("rejected", True)))}
+            bool(body.get("rejected", True)), str(body.get("note") or ""))}
     raise CoverLabError("Not found", 404)

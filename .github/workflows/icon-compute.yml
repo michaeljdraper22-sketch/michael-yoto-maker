@@ -1,0 +1,75 @@
+name: Icon compute
+run-name: "Icon compute ${{ inputs.request_id }}"
+
+# The public workflow form is the compute contract used by the Cloudflare
+# Worker in compute/cloudflare-worker. It is CPU-only: no model weights, user
+# settings, Yoto credentials or local app data are available to this job.
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: "Opaque request id (letters, digits, underscore, hyphen; max 64)"
+        required: true
+        type: string
+      source_url:
+        description: "Public HTTPS URL for one source image (max 10 MiB)"
+        required: true
+        type: string
+      crop:
+        description: "Optional crop fractions: left,top,right,bottom"
+        required: false
+        default: ""
+        type: string
+      label:
+        description: "Optional short label for the preview board"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: icon-compute-${{ inputs.request_id }}
+  cancel-in-progress: false
+
+jobs:
+  icon-ladder:
+    name: CPU icon ladder
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the compute adapter
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the pixel finisher
+        run: python -m pip install --disable-pip-version-check -r compute/requirements.txt
+
+      - name: Validate request and render eight 16x16 options
+        env:
+          ICON_REQUEST_ID: ${{ inputs.request_id }}
+          ICON_SOURCE_URL: ${{ inputs.source_url }}
+          ICON_CROP: ${{ inputs.crop }}
+          ICON_LABEL: ${{ inputs.label }}
+          ICON_OUTPUT: out/icon-result
+        run: |
+          python -m compute.icon_job \
+            --request-id "$ICON_REQUEST_ID" \
+            --source-url "$ICON_SOURCE_URL" \
+            --crop "$ICON_CROP" \
+            --label "$ICON_LABEL" \
+            --output "$ICON_OUTPUT"
+
+      - name: Upload result for the gateway
+        uses: actions/upload-artifact@v4
+        with:
+          name: icon-result-${{ inputs.request_id }}
+          path: out/icon-result/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6

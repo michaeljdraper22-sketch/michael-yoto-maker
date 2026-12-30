@@ -129,6 +129,7 @@ class EpicClient:
         self._user_id = ""
         self._lock = threading.Lock()
         self._playlists: dict[str, tuple[float, list[str]]] = {}
+        self._rtm_page_urls: dict[str, tuple[float, list[str]]] = {}
         self._session = requests.Session()
         self._session.headers.update(self._base_headers())
         self._plain = requests.Session()
@@ -535,14 +536,24 @@ class EpicClient:
         """Fetch a single page clip; the card keeps one track per page."""
         book_id = str(spec.get("bookId") or "")
         page = int(spec.get("page") or 0)
-        full = self._api(**{
-            "class": "WebBook", "method": "getFullDataForWeb",
-            "bookId": book_id, "dev": "web", "isFreemium": 0,
-            "needAssignmentType": 0, "timezoneOffsetMinutes": -300,
-            "ver": "3.5"})
-        spine = (full.get("epub") or {}).get("spine") or []
-        urls = [str(p.get("audioCdn") or "") for p in spine
-                if p.get("audioCdn")]
+        # One page-track job asks for every page of the same book one at a
+        # time.  Re-reading getFullDataForWeb per page meant a 300-page card
+        # made 300 full-metadata calls; cache each book's signed page URLs
+        # briefly so the batch stays within Epic's rate limits.  The signed
+        # URLs last hours, so a 30-minute cache can safely be reused.
+        cached = self._rtm_page_urls.get(book_id)
+        if cached and time.time() - cached[0] < 1800:
+            urls = cached[1]
+        else:
+            full = self._api(**{
+                "class": "WebBook", "method": "getFullDataForWeb",
+                "bookId": book_id, "dev": "web", "isFreemium": 0,
+                "needAssignmentType": 0, "timezoneOffsetMinutes": -300,
+                "ver": "3.5"})
+            spine = (full.get("epub") or {}).get("spine") or []
+            urls = [str(p.get("audioCdn") or "") for p in spine
+                    if p.get("audioCdn")]
+            self._rtm_page_urls[book_id] = (time.time(), urls)
         if page >= len(urls):
             raise EpicError("Epic page %d is missing from this book." % (page + 1))
         if cancelled and cancelled():

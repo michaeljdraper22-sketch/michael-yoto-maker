@@ -12,8 +12,13 @@ the project folder. There is no build step and no npm.
 
 - **Discover:** search by title or author, or switch to **Author only** for
   author-indexed results. Narrow to one real service with the source chips
-  (LibriVox, Internet Archive, YouTube, Libby, Hoopla, AudioBookBay,
-  MyAnonamouse, Stremio or Epic!), or add your own files.
+  (LibriVox, Internet Archive, YouTube, Spotify, Libby, Hoopla, AudioBookBay,
+  MyAnonamouse, Stremio or Epic!), or add your own files. Paste or drag
+  YouTube, Spotify, AudioBookBay, MAM, Libby or OverDrive links straight into
+  the search bar and press **Search**/Enter (or use the link button for several
+  at once) to resolve them into picks or result cards. Spotify can be
+  searched with a saved Spotify sign-in (optional free developer credentials
+  also work) and captured into cards with one click.
 - **Public libraries:** add one or more Libby libraries by name, city or ZIP,
   each with its own card number and PIN. Hoopla signs in through its own
   browser window so you can pick the library your card belongs to.
@@ -26,11 +31,39 @@ the project folder. There is no build step and no npm.
   illustrations, rework with notes, compare the official Soft / Balanced /
   Crisp / Crisp+ × Classic / Vivid ladder at true icon size, save winners, and
   separately approve or roll back any real card change.
+- **Hosted-ready icon compute:** the deterministic eight-option pixel ladder
+  can run on a free GitHub-hosted CPU runner. A public workflow, safe compute
+  adapter and Cloudflare Worker gateway let another site dispatch a job, show
+  its preview and download a ZIP without using the local GPU runtime. See
+  [GitHub Actions icon compute](docs/GITHUB-ACTIONS-COMPUTE.md).
+- **Reference research for Qwen/agents:** an MCP stdio toolkit for image-aware
+  research — web search, Wikimedia/Open Library/Google Books/general image
+  search, optional Google Images keys, full-resolution download with
+  provenance, contact sheets, and attaching a verified reference to an Icon
+  Lab project. The retired Qwen critic is no longer loaded or queried. See
+  [docs/ART-RESEARCH-TOOLS.md](docs/ART-RESEARCH-TOOLS.md).
 - **Cover Art Lab:** retrieve and compare higher-quality portrait cover art,
   keep provenance for candidates, and export 720 × 1141 print masters for CR80
-  covers. It is separate from the 16px icon workflow and never uploads to Yoto.
-- **Sheet Studio:** exact-size PDF export for ISO CR80 cards, 9-up sheets on
-  US Letter or A4, layers, and `.mym` project save/open.
+  covers. It records heavy-crop/low-resolution warnings, offers a conservative
+  packaging trim or ambient wrap for retrieved square art, and exports only
+  chosen masters. Generated originals must be native portrait artwork that
+  fills the card edge-to-edge—no ambient border. It is
+  separate from the 16px icon workflow and never uploads to Yoto. See
+  [docs/COVER-ART-LAB.md](docs/COVER-ART-LAB.md) for the retrieval, review and
+  export flow.
+- **Sheet Studio:** multi-sheet projects with a filmstrip and page slider,
+  blank-page `+ Add sheet`, print-ready multi-page PDF / JPG / PNG (or ZIP)
+  export with per-sheet selection for ISO CR80 cards, 9-up sheets on US Letter
+  or A4, layers, and optional `.mym` project backups containing every sheet.
+- **Cover Upgrader:** turn the images *you* choose into finished portrait
+  covers. Drop images onto cards in Sheet Studio, save the `.mym` (or press
+  **Upgrade covers**), drop that save or raw images into Cover Upgrader, and
+  each card is repainted as a full-bleed 720 × 1141 cover with a clear title
+  and author. Uses the friend-style portrait prompt; the local Qwen model runs
+  free offline (slower), or add a Gemini API key for Nano Banana speed and
+  fidelity. Results can be previewed, downloaded as a ZIP, or reopened directly
+  in Sheet Studio. Nothing is auto-accepted or sent to Yoto. See
+  [docs/COVER-UPGRADER.md](docs/COVER-UPGRADER.md).
 - **Downloads and borrowing:** queue jobs, download Libby audiobooks as MP3,
   watch holds, and auto-make a card when a hold becomes ready.
 
@@ -38,8 +71,8 @@ the project folder. There is no build step and no npm.
 
 - Python 3.10 or newer
 - `ffmpeg` and `ffprobe` on your PATH (audio conversion and stitching)
-- Optional: Google Chrome or Microsoft Edge (Hoopla search/capture and the
-  Hoopla sign-in window)
+- Optional: Google Chrome or Microsoft Edge (Hoopla/Spotify search, capture
+  and sign-in windows)
 - Optional: `yt-dlp` for YouTube (included in `requirements.txt`)
 
 Install the Python packages:
@@ -70,8 +103,41 @@ The first time, open **Settings**:
    searched together; borrowing uses the card for the matching library.
 3. **Hoopla:** press **Open Hoopla sign-in**. Choose your library in Hoopla's
    window and sign in with your card. Hoopla remembers it on this PC.
-4. **Other sources (optional):** add a TorBox/Premiumize key, YouTube cookies,
-   an Epic! account, or an archive.org contact email as needed.
+4. **Spotify:** press **Settings → Spotify → Open Spotify sign-in** and sign in
+   to your Spotify account in the window that opens. Spotify remembers it on
+   this PC and uses it for both search and **Capture**.
+5. **Other sources (optional):** add a TorBox/Premiumize key, YouTube cookies,
+   an Epic! account, Spotify Client ID/Secret, or an archive.org contact email
+   as needed.
+
+### Spotify search and capture
+
+Sign in once with **Settings → Spotify → Open Spotify sign-in**. The saved
+Spotify browser profile powers both Discover search (titles, audiobooks,
+podcasts/episodes, albums and tracks) and **Capture**, the same way Hoopla
+capture works. Client ID/Secret from a free
+[Spotify Developer Dashboard](https://developer.spotify.com/dashboard) app are
+optional: when entered in **Settings → Spotify**, search uses Spotify's
+official Web API (Client Credentials flow); otherwise MYM reads the signed-in
+Spotify web search page and keeps the secret-free setup.
+
+Press **Capture** on a Spotify result: it plays the item muted in a headless
+background browser copy of the signed-in profile, records the decoded audio in
+real time (no sound comes out of the speakers, up to 256 kbps Opus, lowered
+automatically for very long captures), then turns it into a normal card job in
+**Downloads** (split on the item's track list when available,
+encoded/tagged/covered like any other card; the final MP3 uses the **MP3
+bitrate** chosen in Settings, up to 192 kbps). **Stop** saves a partial capture.
+Spotify's audio is DRM-protected, so Capture is real-time and requires an
+account that can play on the Spotify web player (Spotify Premium for
+on-demand playback). Capture needs Microsoft Edge (Chrome's Widevine host is
+refused on some PCs) and the same browser profile sign-in. Paste an
+`open.spotify.com` audiobook/show/episode/album/track link (or a `spotify.link`
+short link) into the main search bar and press **Search** to resolve it
+directly to a Capture row. Spotify captures run one at a time; pressing
+**Capture** on another item while one is running queues it (up to 50 waiting),
+and queued captures start automatically in order when the current one
+finishes. Click a queued item's button to remove it from the queue.
 
 ### Finding a Libby library
 
@@ -123,6 +189,28 @@ Source generation needs a local MiniMax-H3-Image (`sd.cpp`) or Qwen-Image-Edit
 See the guide for the exact files and `ICONLAB_*` environment variables. The
 pixel finisher itself is local CPU code and needs only Pillow + NumPy.
 
+The same CPU ladder can run without the local app. GitHub Actions workflow
+[`icon-compute.yml`](.github/workflows/icon-compute.yml) runs
+`python -m compute.icon_job` on a public-repo hosted runner and uploads eight
+16×16 RGBA candidates plus a preview board and manifest. A reference
+Cloudflare Worker for a website gateway is in
+[`compute/cloudflare-worker/`](compute/cloudflare-worker/), with setup, API,
+security and quota notes in
+[GitHub Actions icon compute](docs/GITHUB-ACTIONS-COMPUTE.md). For the TOYO
+handoff and a suggested staged roadmap for folding MYM functionality into
+another site, see [TOYO integration](docs/TOYO-INTEGRATION.md).
+
+Research new references directly from DeepSeek (or another tool-using agent) with
+`python -m service.art_research_mcp` — see
+[docs/ART-RESEARCH-TOOLS.md](docs/ART-RESEARCH-TOOLS.md) for the CLI/MCP commands,
+optional Google Images keys, and a lean research loop. The local Qwen research
+agent/runtime was removed on 2026-12-24 after an offline pilot test; the old local
+Qwen3-VL-8B critic was already retired and neither is needed for any of this.
+For an opt-in low-token book run (two raw starters for ordinary chapters, lean
+four-option review boards, hard budgets and timestamp-derived usage), use the
+[Icon Lab lean-run playbook](docs/ICONLAB-LEAN-RUN-PLAYBOOK.md) and
+`tools/iconlab_lean.py` plus `tools/lean_usage.py`.
+
 ## Where your data lives
 
 Nothing personal is stored in this repository.
@@ -157,6 +245,7 @@ Useful environment variables:
 |---|---|
 | LibriVox, Internet Archive | None |
 | YouTube | `yt-dlp`; optional cookies for private/age-restricted videos |
+| Spotify | Sign in once in Settings → Spotify; optional free Developer Dashboard Client ID/Secret for API search |
 | Libby / OverDrive | Add each library and card in Settings |
 | Hoopla | Sign in once in the Hoopla window |
 | Epic! | Optional subscription email/password in Settings |
@@ -197,13 +286,21 @@ python tests/test_hoopla.py
 python tests/test_accounts.py
 python tests/test_diagnostics.py
 python tests/test_search.py
+python tests/test_spotify.py
 python tests/test_iconlab.py
+python tests/test_icon_compute.py
+python tests/test_art_research.py
 python tests/test_coverlab.py
 python tests/test_job_recovery.py
 ```
 
-(There are 23 `tests/test_*.py` modules in this repository; run them all with
-a shell loop if you want the full suite.)
+Run all Python test modules with a shell loop. The JavaScript tests use
+Node.js 18 or newer:
+
+```sh
+node tests/test_compute_worker.mjs
+node tests/test_studio_export.mjs
+```
 
 ## Project layout
 
@@ -212,12 +309,13 @@ index.html          app shell: nav rail, views, Sheet Studio
 css/                editor + app styling
 js/                 frontend modules (Discover, cards, icons, Sheet Studio, …)
 server.py           local HTTP service and API routes
-service/            Python pipeline: sources, Libby, Hoopla, jobs, Yoto, audio, art
-docs/               user guide and release notes
+service/            Python pipeline: sources, Libby, Hoopla, jobs, Yoto, audio, art, coverlab
 assets/             app icons
 tests/              offline unit tests and fixtures
 relay/              optional Cloudflare Worker for one-click report sending
-.github/            issue templates
+compute/            portable GitHub Actions job + Cloudflare Worker gateway
+docs/               user guides, compute/integration handoff and release notes
+.github/            issue templates + icon compute workflow
 requirements.txt    Python dependencies
 ```
 

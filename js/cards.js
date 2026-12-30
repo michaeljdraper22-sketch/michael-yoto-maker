@@ -14,7 +14,7 @@
   const SRC = {
     librivox: 'LibriVox', archive: 'Internet Archive', youtube: 'YouTube',
     abb: 'AudioBookBay', mam: 'MyAnonamouse', stremio: 'Stremio',
-    epic: 'Epic!', overdrive: 'Libby', hoopla: 'Hoopla',
+    epic: 'Epic!', overdrive: 'Libby', hoopla: 'Hoopla', spotify: 'Spotify',
     local: 'My files', compile: 'Compilation', recording: 'Recording',
   };
 

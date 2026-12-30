@@ -1,0 +1,24 @@
+name = "toyo-icon-compute"
+main = "worker.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+[vars]
+GITHUB_REPO = "michaeljdraper22-sketch/michael-yoto-maker"
+GITHUB_REF = "main"
+WORKFLOW_FILE = "icon-compute.yml"
+# PUBLIC_BASE_URL = "https://compute.yackorder.org"
+# ALLOWED_ORIGINS = "https://ui.yackorder.org,https://yackorder.org"
+
+# Required secrets (never put these in [vars] or commit them):
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put API_KEY
+#
+# Optional R2 input staging, needed only for browser data-URL uploads:
+# [[r2_buckets]]
+# binding = "ICON_INPUTS"
+# bucket_name = "toyo-icon-inputs"
+#
+# Add a lifecycle rule to delete objects under requests/ and jobs/ after one
+# day. The Worker also deletes a staged input after the run reaches a terminal
+# state, but a never-polled job must not rely on that best-effort cleanup.

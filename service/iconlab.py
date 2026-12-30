@@ -400,12 +400,9 @@ def _managed_runtime() -> dict:
         },
     }
     models = qwen_models  # compatibility for older API consumers
-    critic_dir = Path(os.environ.get("ICONLAB_CRITIC_MODELS") or r"D:\Coding\cache\iconlab\models")
-    critic = {
-        "model": critic_dir / "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
-        "mmproj": critic_dir / "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
-    }
-    return {"comfyRoot": comfy, "python": python, "models": models, "engines": engines, "critic": critic,
+    # The old Qwen3-VL-8B icon critic/auditor was retired in v1.2. Research
+    # and review are now tool-driven; no separate local critic model is loaded.
+    return {"comfyRoot": comfy, "python": python, "models": models, "engines": engines,
             "h3ModelDir": h3_dir, "sdcppDir": sdcpp_dir}
 
 
@@ -732,7 +729,6 @@ def engine_status() -> dict:
                 }
                 for name, spec in (rt.get("engines") or {}).items()
             },
-            "critic": {k: {"present": Path(v).is_file(), "name": Path(v).name} for k, v in rt["critic"].items()},
             "hardwareNote": "Local RTX 3070 8 GB. MiniMax-H3-Image is preferred when installed; Qwen-Image-Edit remains available for existing Qwen jobs and as a fallback. Inference runs in a separate worker; the app launches no model at normal startup.",
         })
         return status
@@ -1193,17 +1189,9 @@ def _archive_projects() -> None:
                     "provenance": "Pre-Round-2 foundry snapshot (iconlib/icons/%s/track-%d.png). This is the archived baseline, not a fresh read of the live Yoto library." % (job, track),
                 }
                 _asset_add(project, "orig-foundry", rel)
-            # Archived advisory audit, never a picker or veto.
-            audit = _read_json(root / "audit" / f"{iid}.json")
-            if isinstance(audit, dict):
-                project["audit"].append({
-                    "source": "Archived Qwen3-VL-8B advisory critic", "advisory": True,
-                    "verdict": audit.get("verdict"), "seen": audit.get("seen"), "reason": audit.get("reason"),
-                    "fix": audit.get("fix"), "referenceMatch": audit.get("reference_match"),
-                    "keptReferenceIdentity": audit.get("keeps_reference_identity"),
-                    "keptKeyCue": audit.get("keeps_key_cue"), "clearAt1x": audit.get("clear_at_1x"),
-                    "clearAt3x": audit.get("clear_at_3x"), "recordedAt": audit.get("ts"),
-                })
+            # The retired Qwen critic's archived audit JSON is intentionally not
+            # imported. The ``audit`` field stays in legacy project documents
+            # for backward compatibility, but new work never invents a critic.
             prior = PRIOR_DECISIONS.get(iid)
             if prior:
                 if prior["kind"] == "quality_note":
@@ -1697,11 +1685,14 @@ def start_import_batch(card_ids) -> dict:
 
 
 def _has_full_source_set(project: dict) -> bool:
-    """A chapter is filled when one saved set already has all four raw slots."""
+    """A chapter is filled when one saved set has a complete starter set.
+
+    The normal path has four slots A-D; the opt-in lean path has two (A-B).
+    """
     sets: dict[int, set[str]] = {}
     for raw in project.get("raws") or []:
         sets.setdefault(int(raw.get("round") or 1), set()).add(str(raw.get("slot") or "A"))
-    return any(len(slots) >= 4 for slots in sets.values())
+    return any(2 <= len(slots) <= 4 for slots in sets.values())
 
 
 def _queue_path() -> Path:
@@ -2439,7 +2430,8 @@ def auto_make_icon_options(pid: str, job_id: str | None = None) -> dict:
     """CPU-only auto-pixelisation for an opted-in batch queue.
 
     With ``job_id`` it uses the first non-rejected source from that completed
-    four-slot starter job.  Without it, a cached complete A–D chapter that has
+    two-to-four-slot starter job.  Without it, a cached complete A–D (or lean
+    A–B) chapter that has
     no candidates or winner yet gets options from the first usable source of
     its latest complete set.  It builds the normal eight Soft/Balanced/Crisp/
     Crisp+ × Classic/Vivid options and opens Icons, but NEVER chooses a final
@@ -2460,8 +2452,13 @@ def auto_make_icon_options(pid: str, job_id: str | None = None) -> dict:
             job_raws = [r for r in raws if str(r.get("jobId") or "") == str(job_id)]
             if not job_raws:
                 return {"made": False, "reason": "no saved raws for this job"}
-            if not {"A", "B", "C", "D"} <= {str(r.get("slot") or "") for r in job_raws}:
-                return {"made": False, "reason": "this job does not have all four source slots"}
+            job_doc = _read_json(_job_path(str(job_id)), {}) or {}
+            expected = {str(s.get("slot") or "") for s in job_doc.get("slots") or [] if s.get("slot")}
+            present = {str(r.get("slot") or "") for r in job_raws}
+            if not expected:
+                expected = {"A", "B"} if present <= {"A", "B"} else {"A", "B", "C", "D"}
+            if not (2 <= len(expected) <= 4 and expected <= present):
+                return {"made": False, "reason": "this job does not have its complete two-to-four source set"}
             ordered = sorted(job_raws, key=_slot_order)
             target = next((r for r in ordered if r.get("mark") != "reject"), None) or ordered[0]
             if any(c.get("rawId") == target.get("id") for c in candidates):
@@ -2474,9 +2471,10 @@ def auto_make_icon_options(pid: str, job_id: str | None = None) -> dict:
             rounds: dict[int, set[str]] = {}
             for raw in raws:
                 rounds.setdefault(int(raw.get("round") or 1), set()).add(str(raw.get("slot") or ""))
-            full = sorted(rnd for rnd, slots in rounds.items() if {"A", "B", "C", "D"} <= slots)
+            full = sorted(rnd for rnd, slots in rounds.items()
+                          if 2 <= len(slots) <= 4 and slots <= {"A", "B", "C", "D"})
             if not full:
-                return {"made": False, "reason": "no complete A–D source set"}
+                return {"made": False, "reason": "no complete two-to-four-slot source set"}
             rnd = full[-1]
             ordered = sorted([r for r in raws if int(r.get("round") or 1) == rnd], key=_slot_order)
             target = next((r for r in ordered if r.get("mark") != "reject"), None) or ordered[0]
@@ -3335,16 +3333,22 @@ def enqueue_job(pid: str, payload: dict) -> dict:
             if not ids and engine != MINIMAX_IMAGE_ENGINE:
                 raise IconLabError("Add at least one reference image to the tray (or restore a paused one) before generating starters.", 400)
             refs = [_reference_snapshot(project, str(rid)) for rid in ids]
+            raw_count = payload.get("sourceCount", 4)
+            try:
+                raw_count = max(2, min(4, int(raw_count)))
+            except (TypeError, ValueError):
+                raise IconLabError("sourceCount must be an integer from 2 to 4 (clamped if outside).", 400)
             round_number = max([int(r.get("round") or 1) for r in project.get("raws") or []] or [0]) + 1
             slots = []
-            for slot in ("A", "B", "C", "D"):
+            for slot in ("A", "B", "C", "D")[:raw_count]:
                 version = max([int(r.get("version") or 1) for r in project.get("raws") or [] if r.get("slot") == slot] or [0]) + 1
                 slots.append({"slot": slot, "version": version})
             seed_base = int(project.get("nextSeed") or (0x1C0A0000 + len(project.get("raws") or []) * 100))
-            project["nextSeed"] = seed_base + 4 * 37
+            project["nextSeed"] = seed_base + raw_count * 37
             job = {
                 "kind": "starters", "projectId": pid, "feedback": "", "guidance": guidance,
                 "round": round_number, "slots": slots, "seedBase": seed_base, "regenerate": bool(project.get("raws")),
+                "sourceCount": raw_count,
             }
         now = utcnow()
         jid = "job-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))
@@ -3377,7 +3381,7 @@ def enqueue_job(pid: str, payload: dict) -> dict:
         quick["step"] = "sources"
         quick["round"] = int(round_number)
         if kind == "starters":
-            # A new four-starter set becomes the visible quick-workflow set.
+            # A new starter set becomes the visible quick-workflow set.
             quick["sourceWinnerId"] = ""
         else:
             # Keep the parent selected until the refined version is saved.

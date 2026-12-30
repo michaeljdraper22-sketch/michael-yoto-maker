@@ -315,7 +315,92 @@
 
   YM.emptyCard = () => YM.newCard();
 
-  YM.hasContent = (card) => !!(card && ((card.layers && card.layers.length) || card.bg));
+  /**
+   * Whether a card has anything visible on it. A plain white background and
+   * hidden/fully transparent layers look empty on the sheet, so they do not
+   * occupy a sticker space or count as artwork to duplicate.
+   */
+  YM.hasContent = (card) => {
+    if (!card) return false;
+    const bg = card.bg ? YM.normHex(card.bg) : null;
+    if (bg && bg !== '#ffffff') return true;
+    return (card.layers || []).some((layer) =>
+      layer && layer.visible !== false && (layer.opacity == null || layer.opacity > 0)
+    );
+  };
+
+  /** Deep-copy a card with fresh IDs so the source and copy edit independently. */
+  YM.cloneCard = (card) => {
+    const copy = YM.clone(card);
+    copy.id = YM.uid('card');
+    copy.layers = (copy.layers || []).map((layer) => {
+      layer.id = YM.uid(layer.type === 'text' ? 'txt' : layer.type === 'image' ? 'img' : 'shp');
+      return layer;
+    });
+    return copy;
+  };
+
+  /**
+   * Index of the closest empty card on the sheet, measured between sheet
+   * positions. Equally close cards are chosen in reading order.
+   */
+  YM.nearestEmptyCard = (project, fromIndex) => {
+    if (!project || !Array.isArray(project.cards) || !project.cards[fromIndex]) return -1;
+    const cols = Math.max(1, YM.getLayout(project).cols);
+    const fromRow = Math.floor(fromIndex / cols);
+    const fromCol = fromIndex % cols;
+    let best = -1;
+    let bestDistance = Infinity;
+    for (let i = 0; i < project.cards.length; i++) {
+      if (i === fromIndex || YM.hasContent(project.cards[i])) continue;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const distance = (row - fromRow) ** 2 + (col - fromCol) ** 2;
+      if (distance < bestDistance) {
+        best = i;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  };
+
+  /**
+   * Pick where a card duplicate should go. A user-selected empty card wins
+   * even when another empty space is closer; otherwise fall back to the
+   * nearest empty card.
+   */
+  YM.duplicateCardTarget = (project, sourceIndex, selectedIndices) => {
+    if (!project || !Array.isArray(project.cards)) return -1;
+    const source = project.cards[sourceIndex];
+    if (!source || !YM.hasContent(source)) return -1;
+    const picked = Array.isArray(selectedIndices) ? selectedIndices : [];
+    for (const index of picked) {
+      if (index === sourceIndex || !project.cards[index]) continue;
+      if (!YM.hasContent(project.cards[index])) return index;
+    }
+    return YM.nearestEmptyCard(project, sourceIndex);
+  };
+
+  /**
+   * Resolve a card-duplicate action for a Ctrl-click pair. Either card may be
+   * active: the one finished design is the source and the empty one is the
+   * destination. With a single card, use the existing nearest-empty behavior.
+   */
+  YM.resolveCardDuplicate = (project, activeIndex, selectedIndices) => {
+    if (!project || !Array.isArray(project.cards) || !project.cards[activeIndex]) {
+      return { source: -1, target: -1 };
+    }
+    const picked = Array.isArray(selectedIndices) && selectedIndices.length ? selectedIndices : [activeIndex];
+    let source = activeIndex;
+    if (!YM.hasContent(project.cards[source])) {
+      const designed = [...new Set(picked)].filter((index) =>
+        index !== source && project.cards[index] && YM.hasContent(project.cards[index])
+      );
+      if (designed.length !== 1) return { source: -1, target: -1 };
+      source = designed[0];
+    }
+    return { source, target: YM.duplicateCardTarget(project, source, picked) };
+  };
 
   YM.findLayer = (project, layerId) => {
     for (let i = 0; i < project.cards.length; i++) {

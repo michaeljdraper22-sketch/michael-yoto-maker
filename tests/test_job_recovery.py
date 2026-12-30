@@ -145,6 +145,31 @@ def test_local_worker_marks_preparing_before_waiting_for_encode_slot():
         assert (folder / "raw" / job["chapters"][0]["rawName"]).is_file()
 
 
+def test_deleted_keep_audio_backup_is_not_resurrected_on_restart():
+    """delete(..., keep_audio=True) renames a job to '<id>-deleted' as backup.
+
+    That backup must never be loaded as a live Ready-to-publish job again.
+    """
+    with tempfile.TemporaryDirectory() as tmp, IsolatedJobs(Path(tmp)) as box:
+        backup = box.root / "retired-card-deleted"
+        backup.mkdir(parents=True)
+        (backup / "job.json").write_text(json.dumps({
+            "id": "retired-card-deleted", "title": "Retired duplicate",
+            "status": "ready", "source": "local", "tracks": [], "cards": [],
+        }), encoding="utf-8")
+        live = box.root / "normal-card"
+        live.mkdir()
+        (live / "job.json").write_text(json.dumps({
+            "id": "normal-card", "title": "Normal card", "status": "ready",
+            "source": "local", "tracks": [], "cards": [],
+        }), encoding="utf-8")
+
+        jobs.load_all()
+
+        assert [j["id"] for j in jobs.list_jobs()] == ["normal-card"]
+        assert "retired-card-deleted" not in jobs._jobs
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]

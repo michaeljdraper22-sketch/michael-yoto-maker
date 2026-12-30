@@ -286,8 +286,73 @@ def to_mp3(
     hint = duration
     if hint is None:
         hint = probe(src)["duration"]
+
+    def loudnorm_through_pcm() -> None:
+        """Normalise a constant-format PCM copy instead of the raw source.
+
+        FFmpeg's loudnorm filter keeps a ~3 s look-ahead buffer. When the
+        decoded stream changes sample rate or channel count part-way through
+        a file, the filter reconfigures and silently drops that buffer plus
+        the whole differently-formatted stretch: no error, exit code 0, just
+        a shorter file with sentences cut off mid-word.
+
+        Epic Read-to-Me tracks are assembled as one MP3 by stream-copying
+        per-page clips, and those clips mix 48 kHz stereo with 44.1 kHz mono.
+        Decoding to a single-format WAV first means loudnorm never sees a
+        format change.  (A plain `volume` filter does not have this bug, so
+        the static-gain fallback below is already safe.)
+        """
+        wav = dst.with_name(dst.stem + ".loudnorm.wav")
+        wav.unlink(missing_ok=True)
+        decode = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y"]
+        if start is not None:
+            decode += ["-ss", f"{float(start):.3f}"]
+        decode += ["-i", str(src), "-vn", "-map_metadata", "-1"]
+        if duration is not None:
+            decode += ["-t", f"{float(duration):.3f}"]
+        decode += ["-ar", "44100"]
+        if mono:
+            decode += ["-ac", "1"]
+        decode += ["-c:a", "pcm_s16le", "-progress", "pipe:1", "-nostats", str(wav)]
+
+        def decode_progress(fraction, seconds):
+            if on_progress:
+                on_progress(fraction * 0.25, seconds * 0.25)
+
+        try:
+            ProgressRunner(hint).run(decode, on_progress=decode_progress)
+            wav_hint = probe(wav)["duration"] or hint
+
+            def encode_progress(fraction, seconds):
+                if on_progress:
+                    on_progress(0.25 + fraction * 0.75,
+                                wav_hint * 0.25 + seconds * 0.75)
+
+            encode = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                      "-i", str(wav), "-vn", "-map_metadata", "-1",
+                      "-ar", "44100"]
+            if mono:
+                encode += ["-ac", "1"]
+            encode += ["-c:a", "libmp3lame", "-b:a", bitrate,
+                       "-af", f"loudnorm=I={target_lufs}:TP=-1.5:LRA=11",
+                       "-id3v2_version", "3", "-write_id3v1", "1",
+                       "-progress", "pipe:1", "-nostats", str(dst)]
+            ProgressRunner(wav_hint).run(encode, on_progress=encode_progress,
+                                         should_stop=should_stop)
+            if wav_hint and not (should_stop and should_stop()):
+                produced = probe(dst)["duration"]
+                if produced < wav_hint - max(1.0, wav_hint * 0.01):
+                    raise RuntimeError(
+                        "loudnorm output is shorter than its input")
+        finally:
+            wav.unlink(missing_ok=True)
+
     try:
-        ProgressRunner(hint).run(cmd, on_progress=on_progress, should_stop=should_stop)
+        if loudnorm:
+            loudnorm_through_pcm()
+        else:
+            ProgressRunner(hint).run(cmd, on_progress=on_progress,
+                                     should_stop=should_stop)
     except RuntimeError:
         if not loudnorm or (should_stop and should_stop()):
             raise

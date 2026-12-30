@@ -33,7 +33,7 @@
     'published-portrait': 'Established picture-book cover',
     'classic-edition': 'Classic children’s book',
     'catalogue-source': 'Catalogue-source comparison',
-    'marketing-or-square': 'Square / marketing artwork',
+    'marketing-or-square': 'Edition & packaging check',
     'audio-only-anthology': 'Audio collection or anthology',
     'audio-only-original': 'Audio-only / no single book cover',
     'benchmark': 'External benchmark from the conversation',
@@ -196,7 +196,7 @@
       '<a class="cv-proof" href="' + esc(t.url) + '" target="_blank" rel="noopener" title="Open the 720 × 1141 print master">' +
         '<img src="' + esc(t.url) + '" alt="' + esc(t.kindLabel) + ' for ' + esc(p.title) + '" loading="lazy">' +
       '</a>' +
-      '<div class="cv-tsource"><div><b>' + esc(provider) + '</b><span>' + (t.kind === 'original' ? 'Generated + typography' : t.kind === 'portrait' ? 'Real published artwork' : 'Real artwork, designed wrap') + '</span></div>' +
+      '<div class="cv-tsource"><div><b>' + esc(provider) + '</b><span>' + (t.kind === 'original' ? 'Generated + typography' : t.kind === 'portrait' ? 'Real published artwork' : t.kind === 'trimmed' ? 'Real artwork, packaging trimmed' : 'Real artwork, designed wrap') + '</span></div>' +
         '<span class="cv-smallproof" title="Small-size legibility check"><img src="' + esc(t.url) + '" alt=""><em>Small check</em></span></div>' +
       '<div class="cv-tmeta">' +
         '<span><b>' + esc(t.width) + ' × ' + esc(t.height) + ' px</b> portrait JPEG</span>' +
@@ -209,6 +209,7 @@
         (t.provenanceUrl ? '<a href="' + esc(t.provenanceUrl) + '" target="_blank" rel="noopener">Source listing ↗</a>' : '') +
       '</div>' +
       (t.rejected ? '<div class="cv-rejectstamp">Not for print</div>' : '') +
+      (t.rejected && t.reviewNote ? '<p class="cv-reviewnote">' + esc(t.reviewNote) + '</p>' : '') +
     '</article>';
   }
 
@@ -323,7 +324,7 @@
       el.innerHTML = '<div class="cv"><div class="cv-fatal"><h2>Cover Art Lab could not open.</h2><p>' + esc(S.error || 'The local service did not answer.') + '</p><button type="button" class="cv-btn cv-btn--amber" data-retry>Try again</button></div></div>';
       return;
     }
-    el.innerHTML = '<div class="cv">' + headerHtml() + (S.selected ? detailHtml(S.project || { title: S.selected, treatments: [], sources: [], counts: { providers: 0 } }) : boardHtml()) + modalHtml() + '</div>';
+    el.innerHTML = '<div class="cv' + (S.selected ? ' cv--detail' : '') + '">' + headerHtml() + (S.selected ? detailHtml(S.project || { title: S.selected, treatments: [], sources: [], counts: { providers: 0 } }) : boardHtml()) + modalHtml() + '</div>';
     el.onclick = onClick;
     el.oninput = onInput;
     el.onsubmit = onSubmit;

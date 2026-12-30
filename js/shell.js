@@ -239,8 +239,9 @@
     }
     const studio = $('#railStudioState');
     if (studio) {
-      const project = YM.App && YM.App.S && YM.App.S.project;
-      studio.textContent = project && project.cards && project.cards.some((c) => YM.hasContent(c))
+      const state = YM.App && YM.App.S;
+      const sheets = state && (Array.isArray(state.sheets) && state.sheets.length ? state.sheets : [state.project]);
+      studio.textContent = sheets && sheets.some((p) => p && p.cards && p.cards.some((c) => YM.hasContent(c)))
         ? 'Draft' : '';
     }
   }
@@ -656,7 +657,7 @@
   const TITLES = {
     home: 'Home', yoto: 'Yoto Library', cards: 'My Cards',
     discover: 'Discover', borrowed: 'Borrowed', downloads: 'Downloads',
-    studio: 'Sheet Studio', coverlab: 'Cover Art Lab',
+    studio: 'Sheet Studio', coverlab: 'Cover Art Lab', coverupgrade: 'Cover Upgrader',
   };
 
   function viewEl(name) {
@@ -700,6 +701,7 @@
     else if (view === 'borrowed' && YM.Library) YM.Library.showBorrowed();
     else if (view === 'discover' && YM.Library) YM.Library.open();
     else if (view === 'coverlab' && YM.CoverLab) YM.CoverLab.show(parsed.param);
+    else if (view === 'coverupgrade' && YM.CoverUpgrade) YM.CoverUpgrade.show(parsed.param);
     else if (view === 'studio') {
       if (YM.App && YM.App.activateStudio) YM.App.activateStudio();
       setTimeout(() => window.dispatchEvent(new Event('resize')), 40);

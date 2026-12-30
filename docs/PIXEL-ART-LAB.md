@@ -80,6 +80,15 @@ grounded brief automatically. You can also add your own images to **References**
 by dropping them, pasting, browsing, or adding an image URL. Use **Crop / zoom**
 to keep the part that matters.
 
+For a tool-using agent such as Qwen, the new
+[Art Research Tools](ART-RESEARCH-TOOLS.md) provide `web_search`, `art_search`,
+`art_inspect_page`, `art_fetch`, `art_contact_sheet` and `iconlab_attach_art`.
+They search Wikimedia Commons, Open Library, Google Books, general web images,
+and optionally Google Images (with Programmable Search keys), download real
+full-resolution candidates with provenance, and attach only what the agent
+explicitly chooses. The old local Qwen3-VL-8B critic/auditor is retired; no
+audit model is loaded or consulted.
+
 Useful reference habits:
 
 - Give a character reference the **character likeness** role and **must use**
@@ -261,6 +270,9 @@ Before calling a set done:
 - Automatic grounding is an aid, not authority. Archive transcripts may be
   partial, captions can be incomplete, and an automatic story summary can pick
   the wrong beat. Check the scene yourself and override weak briefs.
+- The Qwen critic is gone. Review is direct visual inspection by the user or a
+  tool-using agent. Web research is explicitly a lead, not proof: verify the
+  exact subject, edition and reuse rights on the source page.
 - The measured example in the project history: a literal “cash-boxes, keys and
   weights” chain looked rich at 512px but became blobs at 16px. Replacing it
   with a plain heavy chain of large oval links made the idea readable. Another

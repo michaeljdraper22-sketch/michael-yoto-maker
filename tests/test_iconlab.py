@@ -1781,6 +1781,71 @@ def test_real_worker_process_runs_minimax_h3_image_via_sdcpp(box):
             time.sleep(0.1)
 
 
+@with_sandbox
+def test_opt_in_lean_two_source_job_prompts_progress_and_auto_options(box):
+    """sourceCount=2 is a real two-raw contract; four remains the default."""
+    iconlab.get_project("seuss-20")
+    box.patch(iconlab, "_runtime_ready", lambda *a, **k: (True, []))
+    box.patch(iconlab, "_spawn_worker_locked", lambda *a, **k: None)
+    job = iconlab.enqueue_job("seuss-20", {"kind": "starters", "sourceCount": 2,
+                                           "autoIcons": True, "guidance": "One bold simple silhouette."})
+    assert job["sourceCount"] == 2 and job["totalOutputs"] == 2
+    assert [s["slot"] for s in job["slots"]] == ["A", "B"]
+    assert job["progress"]["total"] == 2 and len(job["progress"]["completedSlots"]) == 0
+    specs = iconlab_worker.build_starter_prompts(job)
+    assert len(specs) == 2 and [s["slot"] for s in specs] == ["A", "B"]
+    assert len({s["seed"] for s in specs}) == 2
+    assert all("set of 2" in s["prompt"] for s in specs)
+    # Checkpoint two fake generated raws exactly as the worker does, then finalize.
+    with iconlab._project_lock("seuss-20"):
+        project = iconlab._load_project("seuss-20")
+        for index, slot in enumerate("AB"):
+            raw_id = iconlab_worker._raw_id(job["id"], slot)
+            rel = "raws/%s.png" % raw_id
+            dest = iconlab._project_dir("seuss-20") / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            data = png_bytes((96, 96), 70 + index)
+            dest.write_bytes(data)
+            project["raws"].append({
+                "id": raw_id, "slot": slot, "round": job["round"], "version": job["slots"][index]["version"],
+                "label": "%s · lean fixture" % slot, "origin": "generated-starter", "jobId": job["id"],
+                "file": rel, "sha256": iconlab._sha(data), "bytes": len(data), "width": 96, "height": 96,
+                "createdAt": iconlab.utcnow(), "shortlisted": False, "mark": "", "feedback": "",
+                "feedbackHistory": [], "parentRawId": None, "feedbackUsed": "",
+                "briefSnapshot": project["brief"], "generation": {"engine": iconlab.MINIMAX_IMAGE_ENGINE},
+                "referencesUsed": [],
+            })
+        iconlab._write_json(iconlab._project_path("seuss-20"), project)
+    raw_job = iconlab._read_json(iconlab._job_path(job["id"]))
+    raw_job["status"] = "running"
+    raw_job["progress"].update(completed=2, total=2, completedSlots=["A", "B"], phase="running", label="Generating B")
+    raw_job["results"] = [{"slot": s, "rawId": iconlab_worker._raw_id(job["id"], s)} for s in ("A", "B")]
+    iconlab._write_json(iconlab._job_path(job["id"]), raw_job)
+    iconlab_worker._finalize_job(job["id"], "done")
+    done = iconlab._read_json(iconlab._job_path(job["id"]))
+    assert done["status"] == "done" and done["progress"]["completed"] == 2 and done["progress"]["total"] == 2
+    assert done["results"] and [r["slot"] for r in done["results"]] == ["A", "B"]
+    assert done["autoIconsResult"]["made"] is True and done["autoIconsResult"]["candidatesAdded"] == 8
+    final = iconlab.get_project("seuss-20", ensure_legacy=False)
+    generated = [r for r in final["raws"] if r.get("jobId") == job["id"]]
+    assert len(generated) == 2 and sum(1 for r in generated if r.get("shortlisted")) == 1
+    assert len([c for c in final["candidates"] if c.get("rawId") == done["autoIconsResult"]["sourceRawId"]]) == 8
+    assert final["winner"] is None and final["approval"] is None and final["applies"] == []
+    # Clamp to 2..4 and reject junk without changing the default four-slot path.
+    iconlab.get_project("seuss-16")
+    j4 = iconlab.enqueue_job("seuss-16", {"kind": "starters", "sourceCount": 99})
+    assert [s["slot"] for s in j4["slots"]] == ["A", "B", "C", "D"] and j4["sourceCount"] == 4
+    iconlab.get_project("seuss-15")
+    j2 = iconlab.enqueue_job("seuss-15", {"kind": "starters", "sourceCount": -7})
+    assert [s["slot"] for s in j2["slots"]] == ["A", "B"] and j2["sourceCount"] == 2
+    iconlab.get_project("seuss-01")
+    raises(iconlab.IconLabError, lambda: iconlab.enqueue_job("seuss-01", {"kind": "starters", "sourceCount": "many"}),
+           "sourceCount")
+    # A chapter is considered filled after its own lean set (2 slots), not four.
+    assert iconlab._has_full_source_set({"raws": [{"round": 1, "slot": "A"}, {"round": 1, "slot": "B"}]}) is True
+    assert iconlab._has_full_source_set({"raws": [{"round": 1, "slot": "A"}]}) is False
+
+
 if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8")

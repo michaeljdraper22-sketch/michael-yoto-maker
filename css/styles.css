@@ -160,6 +160,7 @@ main{flex:1 1 auto;display:flex;min-height:0}
 }
 .card-chip:hover{border-color:#3d4655;color:#e3e8f0}
 .card-chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.card-chip.also-selected{border-color:var(--blue);background:var(--blue-soft);color:#bcd0ff;box-shadow:inset 0 0 0 1px rgba(91,140,255,.35)}
 .card-chip.has-content::after{
   content:"";position:absolute;right:5px;top:5px;width:4px;height:4px;border-radius:50%;
   background:var(--muted-2);
@@ -314,7 +315,7 @@ details.fold .hint{margin-bottom:6px}
 .text-editor-wrap{position:absolute;z-index:5}
 #textEditor{
   position:absolute;left:0;top:0;width:100%;height:100%;
-  background:rgba(10,12,16,.18);border:1px dashed rgba(255,176,32,.85);
+  background:transparent;border:1px dashed rgba(255,176,32,.85);
   border-radius:2px;outline:none;resize:none;overflow:hidden;
   padding:0;margin:0;text-align:left;white-space:pre-wrap;
   caret-color:#ffb020;user-select:text;color:#fff;
@@ -439,6 +440,7 @@ details.fold .hint{margin-bottom:6px}
   background:var(--panel-3);color:var(--muted);border:1px solid var(--line);white-space:nowrap;
 }
 .tag.src{color:#cdd6e6;background:#1d2431;border-color:#2f3a4d}
+.tag.spotify{color:#7ee2ac;background:rgba(30,215,96,.1);border-color:rgba(30,215,96,.3)}
 .tag.good{color:#7ee2ac;background:rgba(57,195,125,.12);border-color:rgba(57,195,125,.32)}
 .tag.warn{color:#ffc861;background:var(--accent-soft);border-color:rgba(255,176,32,.3)}
 .spinner{

@@ -1,0 +1,1901 @@
+{
+  "note": "Compact text-only snapshot of 18 synthetic projects used as an offline deterministic-triage baseline. It mirrors the original pilot's review shapes without real library titles, authors, images, paths, hashes or credentials.",
+  "projects": [
+    {
+      "id": "pilot-g66hy",
+      "title": "The Garden Club",
+      "author": "Harold Example",
+      "chosenTreatmentId": "t-728615cb59",
+      "lastRun": {
+        "at": "2026-12-24T06:43:55Z",
+        "refresh": true,
+        "found": 3,
+        "newSources": 2,
+        "errors": [
+          "Google Books: The Garden Club — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-728615cb59",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-5daf25c49a",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Garden Club",
+          "sourceWidth": 1198,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0519,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "selectionNote": "Clean high-resolution Apple Books portrait; real artwork fills the card with only a small trim.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-ad1fedb0cc",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-ea38d3af50",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Garden Club",
+          "sourceWidth": 266,
+          "sourceHeight": 400,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0511,
+          "rankScore": 89.39,
+          "upscaled": true,
+          "printQuality": 53.2,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution Open Library scan (266 × 400) of the same cover; the crisp Apple portrait is the better print source.",
+          "warnings": [
+            "Open Library scan (266 × 400 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-5daf25c49a",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "660507839",
+          "title": "The Garden Club",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 1198,
+          "height": 1800,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-ea38d3af50",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL21789872W",
+          "title": "The Garden Club",
+          "authors": [
+            "Harold Example",
+            "Lena Sample"
+          ],
+          "width": 266,
+          "height": 400,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 53.2
+        }
+      ]
+    },
+    {
+      "id": "pilot-uytjz",
+      "title": "The Missing Lantern",
+      "author": "Harold Example",
+      "chosenTreatmentId": "",
+      "lastRun": {
+        "at": "2026-12-24T06:43:58Z",
+        "refresh": true,
+        "found": 3,
+        "newSources": 1,
+        "errors": [
+          "Google Books: The Missing Lantern — ValueError: placeholder image (generic 'image not available'), not book artwork",
+          "Google Books: The Missing Lantern — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "needs-original",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-621790f773",
+          "kind": "portrait",
+          "kindLabel": "Centre-cropped portrait",
+          "sourceId": "s-59466fb3f9",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Missing Lantern",
+          "sourceWidth": 405,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.221,
+          "rankScore": 89.92,
+          "upscaled": true,
+          "printQuality": 55.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Not print-worthy: low-resolution 405 × 500 library scan with a visible library-district banner and a heavy 22% centre crop. This card remains an exception needing a designed original or manual artwork.",
+          "warnings": [
+            "Open Library scan (405 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Heavy centre crop: fitting the 405 × 500 source discards about 22% of one dimension. Inspect title, characters and edges.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-59466fb3f9",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL27485000W",
+          "title": "The Missing Lantern",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 405,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 55.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-165ry",
+      "title": "The Lantern Audio Collection",
+      "author": "Patricia Example",
+      "chosenTreatmentId": "t-bb1470ee55",
+      "lastRun": {
+        "at": "2026-12-24T06:43:56Z",
+        "refresh": true,
+        "found": 2,
+        "newSources": 1,
+        "errors": [
+          "Google Books: The Lantern Audio Collection — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-18cb208318",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-5370400e4f",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Lantern Audio Collection",
+          "sourceWidth": 292,
+          "sourceHeight": 475,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0258,
+          "rankScore": 90.27,
+          "upscaled": true,
+          "printQuality": 57.2,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Retains the magenta 'Example Audio' header and pink 'UNABRIDGED' footer. The trimmed treatment is cleaner; this unmodified version is not the print choice.",
+          "warnings": [
+            "Open Library scan (292 × 475 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-bb1470ee55",
+          "kind": "trimmed",
+          "kindLabel": "Trimmed packaging portrait",
+          "sourceId": "s-5370400e4f",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Lantern Audio Collection",
+          "sourceWidth": 292,
+          "sourceHeight": 475,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.1032,
+          "rankScore": 90.27,
+          "upscaled": true,
+          "printQuality": 57.2,
+          "relevance": 99.6,
+          "selectionNote": "Best available art for this audio-only collection: packaging-trimmed genuine The Lantern illustration. Lower-resolution source, flagged in the master checks.",
+          "warnings": [
+            "Automatic packaging trim removed 40 px from the top and 20 px from the bottom of the source. Inspect the title and illustration edges for accidental loss.",
+            "Open Library scan (292 × 475 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-5370400e4f",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL1932878W",
+          "title": "The Lantern Audio Collection",
+          "authors": [
+            "Patricia Example"
+          ],
+          "width": 292,
+          "height": 475,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 57.2
+        }
+      ]
+    },
+    {
+      "id": "pilot-g2qpq",
+      "title": "The Clever Little Fox",
+      "author": "Rowan Example",
+      "chosenTreatmentId": "t-62ae684bbb",
+      "lastRun": {
+        "at": "2026-12-24T06:44:04Z",
+        "refresh": true,
+        "found": 14,
+        "newSources": 3,
+        "errors": [
+          "Google Books: The Clever Little Fox — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-f97023bee9",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-597019acba",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "The Clever Little Fox",
+          "sourceWidth": 1520,
+          "sourceHeight": 2327,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0339,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-62ae684bbb",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-c8e0f3513b",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Clever Little Fox",
+          "sourceWidth": 1176,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0341,
+          "rankScore": 99.53,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.4,
+          "selectionNote": "Apple Books portrait is crisp, full-height and only lightly trimmed; it matches this card's title and author.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-d06d8e4478",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-898ea324a8",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Clever Little Fox",
+          "sourceWidth": 324,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0262,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Valid old-edition scan but only 324 × 500 and visibly soft; the high-resolution real covers are stronger for print.",
+          "warnings": [
+            "Open Library scan (324 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-597019acba",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "xmuIzzteN6EC",
+          "title": "The Clever Little Fox",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 1520,
+          "height": 2327,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-c8e0f3513b",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "556912736",
+          "title": "The Clever Little Fox",
+          "authors": [
+            "Rowan Example & Quinn Sample"
+          ],
+          "width": 1176,
+          "height": 1800,
+          "relevance": 99.4,
+          "titleSim": 1.0,
+          "authorSim": 0.95,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-898ea324a8",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL45804W",
+          "title": "The Clever Little Fox",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 324,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-b3zaj",
+      "title": "The Marvellous Medicine Show",
+      "author": "Rowan Example",
+      "chosenTreatmentId": "t-615f0f18f9",
+      "lastRun": {
+        "at": "2026-12-24T06:44:05Z",
+        "refresh": true,
+        "found": 13,
+        "newSources": 3,
+        "errors": [
+          "Google Books: The Marvellous Medicine Show — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-45bba82ee8",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-4126378118",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "The Marvellous Medicine Show",
+          "sourceWidth": 1520,
+          "sourceHeight": 2327,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0339,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-615f0f18f9",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-9932ce4f7f",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Marvellous Medicine Show",
+          "sourceWidth": 1176,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0341,
+          "rankScore": 99.53,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.4,
+          "selectionNote": "Crisp Apple Books portrait with the complete title and illustration intact.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-259252a9b1",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-8a1f2ce5ec",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Marvellous Medicine Show",
+          "sourceWidth": 317,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0047,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution 317 × 500 older-edition scan, softer and less legible at card size than the chosen portrait.",
+          "warnings": [
+            "Open Library scan (317 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-4126378118",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "qyGKDQAAQBAJ",
+          "title": "The Marvellous Medicine Show",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 1520,
+          "height": 2327,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-9932ce4f7f",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "556918272",
+          "title": "The Marvellous Medicine Show",
+          "authors": [
+            "Rowan Example & Quinn Sample"
+          ],
+          "width": 1176,
+          "height": 1800,
+          "relevance": 99.4,
+          "titleSim": 1.0,
+          "authorSim": 0.95,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-8a1f2ce5ec",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL45866W",
+          "title": "The Marvellous Medicine Show",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 317,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-9bmua",
+      "title": "The Glass Lift",
+      "author": "Rowan Example",
+      "chosenTreatmentId": "t-8cb5f9b6fb",
+      "lastRun": {
+        "at": "2026-12-24T06:44:04Z",
+        "refresh": true,
+        "found": 13,
+        "newSources": 3,
+        "errors": [
+          "Google Books: The Glass Lift — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-a00ad905c7",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-7336142a8f",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "The Glass Lift",
+          "sourceWidth": 800,
+          "sourceHeight": 1181,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0684,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-8cb5f9b6fb",
+          "kind": "portrait",
+          "kindLabel": "Centre-cropped portrait",
+          "sourceId": "s-b9633b6313",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Glass Lift",
+          "sourceWidth": 1200,
+          "sourceHeight": 1680,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.1166,
+          "rankScore": 98.67,
+          "upscaled": false,
+          "printQuality": 96.1,
+          "relevance": 99.4,
+          "selectionNote": "High-resolution Puffin portrait; the 12% trim is warned on the card, and the title and main characters remain fully readable.",
+          "warnings": [
+            "Heavy centre crop: fitting the 1200 × 1680 source discards about 12% of one dimension. Inspect title, characters and edges.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-df742a1241",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-f5266ad18e",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Glass Lift",
+          "sourceWidth": 318,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0078,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Worn 318 × 500 scanned older edition with library wear; not the clean print quality of the chosen portrait.",
+          "warnings": [
+            "Open Library scan (318 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-7336142a8f",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "7SBRDQAAQBAJ",
+          "title": "The Glass Lift",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 800,
+          "height": 1181,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-b9633b6313",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "556909801",
+          "title": "The Glass Lift",
+          "authors": [
+            "Rowan Example & Quinn Sample"
+          ],
+          "width": 1200,
+          "height": 1680,
+          "relevance": 99.4,
+          "titleSim": 1.0,
+          "authorSim": 0.95,
+          "matchType": "exact",
+          "printQuality": 96.1
+        },
+        {
+          "id": "s-f5266ad18e",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL45793W",
+          "title": "The Glass Lift",
+          "authors": [
+            "Rowan Example"
+          ],
+          "width": 318,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-7hosa",
+      "title": "The Collected Tales of Pip",
+      "author": "A.A. Example",
+      "chosenTreatmentId": "t-df630a1f21",
+      "lastRun": {
+        "at": "2026-12-24T06:44:14Z",
+        "refresh": true,
+        "found": 25,
+        "newSources": 4,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-677a73073a",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-cdf6f4acb7",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1200,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0535,
+          "rankScore": 95.24,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 93.9,
+          "warnings": [
+            "Related collection cover: this is the cover of a single work contained in the collection, not an exact collected-edition cover. Confirm it represents your card.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-cdd0a81e1d",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-e67a35b844",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1153,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0149,
+          "rankScore": 95.24,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 93.9,
+          "warnings": [
+            "Related collection cover: this is the cover of a single work contained in the collection, not an exact collected-edition cover. Confirm it represents your card.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-df630a1f21",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-714b4af716",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1500,
+          "sourceHeight": 2212,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0694,
+          "rankScore": 95.16,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 93.8,
+          "selectionNote": "Best of the related single-work covers: warm classic Pip illustration and clear lettering. This is a collection-parent cover, not an exact Collected Stories edition; the warning stays visible.",
+          "warnings": [
+            "Related collection cover: this is the cover of a single work contained in the collection, not an exact collected-edition cover. Confirm it represents your card.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-68562b39ec",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-fde2f8263c",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse (Pip the Mouse)",
+          "sourceWidth": 1744,
+          "sourceHeight": 2791,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0098,
+          "rankScore": 95.16,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 93.8,
+          "warnings": [
+            "Related collection cover: this is the cover of a single work contained in the collection, not an exact collected-edition cover. Confirm it represents your card.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-cdf6f4acb7",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "6444759294",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1200,
+          "height": 1800,
+          "relevance": 93.9,
+          "titleSim": 0.93,
+          "authorSim": 1.0,
+          "matchType": "collection-parent",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-e67a35b844",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "6502919553",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A.A. Example"
+          ],
+          "width": 1153,
+          "height": 1800,
+          "relevance": 93.9,
+          "titleSim": 0.93,
+          "authorSim": 1.0,
+          "matchType": "collection-parent",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-714b4af716",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "5nIcEAAAQBAJ",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1500,
+          "height": 2212,
+          "relevance": 93.8,
+          "titleSim": 0.93,
+          "authorSim": 1.0,
+          "matchType": "collection-parent",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-fde2f8263c",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "iB7GEAAAQBAJ",
+          "title": "Pip the Mouse (Pip the Mouse)",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1744,
+          "height": 2791,
+          "relevance": 93.8,
+          "titleSim": 0.93,
+          "authorSim": 1.0,
+          "matchType": "collection-parent",
+          "printQuality": 100.0
+        }
+      ]
+    },
+    {
+      "id": "pilot-8himx",
+      "title": "Pip the Mouse — Dramatised",
+      "author": "A. A. Example",
+      "chosenTreatmentId": "t-3a2c1543cb",
+      "lastRun": {
+        "at": "2026-12-24T06:44:16Z",
+        "refresh": true,
+        "found": 35,
+        "newSources": 5,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-cdd0a81e1d",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-e67a35b844",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1153,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0149,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-c57cb6b9cc",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-4f3f8b6d7f",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1192,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0471,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-3a2c1543cb",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-e6b5622994",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1744,
+          "sourceHeight": 2657,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0386,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "selectionNote": "Ornate illustrated classic edition with clear Pip the Mouse title and author; more inviting at card size than the photographic or plain-cloth alternatives.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-7062ce7812",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-b273008c47",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1744,
+          "sourceHeight": 2616,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0535,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-43ea3bc5bf",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-59faaa3c49",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 331,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0468,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution 331 × 500 plain cloth scan; the detailed illustrated editions are more engaging and better print sources.",
+          "warnings": [
+            "Open Library scan (331 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-e67a35b844",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "6502919553",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A.A. Example"
+          ],
+          "width": 1153,
+          "height": 1800,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-4f3f8b6d7f",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "6466734677",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1192,
+          "height": 1800,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-e6b5622994",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "T2eUEQAAQBAJ",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1744,
+          "height": 2657,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-b273008c47",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "d7seEgAAQBAJ",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 1744,
+          "height": 2616,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-59faaa3c49",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL476641W",
+          "title": "Pip the Mouse",
+          "authors": [
+            "A. A. Example"
+          ],
+          "width": 331,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-iooy1",
+      "title": "The Cake Contest",
+      "author": "Harold Example",
+      "chosenTreatmentId": "t-1b72b54daa",
+      "lastRun": {
+        "at": "2026-12-24T06:44:14Z",
+        "refresh": true,
+        "found": 3,
+        "newSources": 2,
+        "errors": [
+          "Google Books: The Cake Contest — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-1b72b54daa",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-e71e96836a",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Cake Contest",
+          "sourceWidth": 1200,
+          "sourceHeight": 1793,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0571,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "selectionNote": "Clean high-resolution Apple Books portrait with the standard I Can Read series design.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-416e3ed4db",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-7e3f18d7dd",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Cake Contest",
+          "sourceWidth": 334,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0554,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution 334 × 500 Open Library duplicate of the same design; the Apple portrait is cleaner.",
+          "warnings": [
+            "Open Library scan (334 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-e71e96836a",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "1071334837",
+          "title": "The Cake Contest",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 1200,
+          "height": 1793,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-7e3f18d7dd",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL24066426W",
+          "title": "The Cake Contest",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 334,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-awoy4",
+      "title": "A Night at the Museum",
+      "author": "Harold Example",
+      "chosenTreatmentId": "t-47d6d666b0",
+      "lastRun": {
+        "at": "2026-12-24T06:44:21Z",
+        "refresh": true,
+        "found": 4,
+        "newSources": 2,
+        "errors": [
+          "Google Books: A Night at the Museum — ValueError: placeholder image (generic 'image not available'), not book artwork",
+          "Google Books: A Night at the Museum — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-47d6d666b0",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-aa596c7c27",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "A Night at the Museum",
+          "sourceWidth": 1200,
+          "sourceHeight": 1773,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0677,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "selectionNote": "Crisp Apple Books portrait with the whole illustration and readable title.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-821d916c76",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-2fdd6811f3",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "A Night at the Museum",
+          "sourceWidth": 230,
+          "sourceHeight": 346,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0507,
+          "rankScore": 88.64,
+          "upscaled": true,
+          "printQuality": 49.8,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution 230 × 346 Open Library duplicate; below the print-master size and visibly softer.",
+          "warnings": [
+            "Open Library scan (230 × 346 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-aa596c7c27",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "506061746",
+          "title": "A Night at the Museum",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 1200,
+          "height": 1773,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-2fdd6811f3",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL16571985W",
+          "title": "A Night at the Museum",
+          "authors": [
+            "Harold Example"
+          ],
+          "width": 230,
+          "height": 346,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 49.8
+        }
+      ]
+    },
+    {
+      "id": "pilot-cjt8a",
+      "title": "Pip the Mouse",
+      "author": "Example Media Group",
+      "chosenTreatmentId": "",
+      "lastRun": {
+        "at": "2026-12-24T06:44:21Z",
+        "refresh": true,
+        "found": 1,
+        "newSources": 0,
+        "errors": [
+          "Google Books: Pip the Mouse — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "needs-original",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [],
+      "sources": []
+    },
+    {
+      "id": "pilot-9hjlr",
+      "title": "Example Band — The Album",
+      "author": "Example Band",
+      "chosenTreatmentId": "",
+      "lastRun": {
+        "at": "2026-12-24T06:44:23Z",
+        "refresh": true,
+        "found": 0,
+        "newSources": 0,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "needs-original",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [],
+      "sources": []
+    },
+    {
+      "id": "pilot-g37gi",
+      "title": "Bedtime Storytime",
+      "author": "Various",
+      "chosenTreatmentId": "t-orig-04bae4dd",
+      "lastRun": {
+        "at": "2026-12-24T06:44:24Z",
+        "refresh": true,
+        "found": 0,
+        "newSources": 0,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-orig-04bae4dd",
+          "kind": "original",
+          "kindLabel": "Qwen portrait original · pet storybook",
+          "sourceId": "",
+          "sourceProvider": "local-model",
+          "sourceProviderLabel": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)",
+          "sourceTitle": "Generated illustration",
+          "sourceWidth": 640,
+          "sourceHeight": 1024,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0095,
+          "upscaled": true,
+          "fullBleed": true,
+          "ambientWrap": false,
+          "warnings": [
+            "Original generated illustration — not a published cover or a faithful scan.",
+            "Check character anatomy, spelling and whether this art suits the story before printing.",
+            "The illustration fills the card edge-to-edge; the title is overlaid typography, not model-generated lettering. Proofread it at card size.",
+            "The portrait painting was resampled to the exact 720 × 1141 print master; inspect fine detail before printing."
+          ],
+          "generator": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)"
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "pilot-biqca",
+      "title": "Fairy Tale Treasury",
+      "author": "Various",
+      "chosenTreatmentId": "t-orig-d144ae9c",
+      "lastRun": {
+        "at": "2026-12-24T06:44:25Z",
+        "refresh": true,
+        "found": 0,
+        "newSources": 0,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-orig-d144ae9c",
+          "kind": "original",
+          "kindLabel": "Qwen portrait original · fairy-tale kingdom",
+          "sourceId": "",
+          "sourceProvider": "local-model",
+          "sourceProviderLabel": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)",
+          "sourceTitle": "Generated illustration",
+          "sourceWidth": 640,
+          "sourceHeight": 1024,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0095,
+          "upscaled": true,
+          "fullBleed": true,
+          "ambientWrap": false,
+          "warnings": [
+            "Original generated illustration — not a published cover or a faithful scan.",
+            "Check character anatomy, spelling and whether this art suits the story before printing.",
+            "The illustration fills the card edge-to-edge; the title is overlaid typography, not model-generated lettering. Proofread it at card size.",
+            "The portrait painting was resampled to the exact 720 × 1141 print master; inspect fine detail before printing."
+          ],
+          "generator": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)"
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "pilot-4zpvf",
+      "title": "The Clockwork Series",
+      "author": "Paula Example",
+      "chosenTreatmentId": "",
+      "lastRun": {
+        "at": "2026-12-24T06:44:30Z",
+        "refresh": true,
+        "found": 0,
+        "newSources": 0,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "needs-original",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [],
+      "sources": []
+    },
+    {
+      "id": "pilot-53ier",
+      "title": "The Missing Trophy",
+      "author": "Greta Example",
+      "chosenTreatmentId": "t-orig-650484b7",
+      "lastRun": {
+        "at": "2026-12-24T06:44:31Z",
+        "refresh": true,
+        "found": 2,
+        "newSources": 1,
+        "errors": [
+          "Google Books: The Missing Trophy — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-e0095b45df",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-81a97ad05e",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Missing Trophy",
+          "sourceWidth": 333,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0525,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Rejected for print: the Open Library scan visibly carries a barcode, library labels and stickers over the illustration.",
+          "warnings": [
+            "Open Library scan (333 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-orig-650484b7",
+          "kind": "original",
+          "kindLabel": "Qwen portrait original · theatre mystery",
+          "sourceId": "",
+          "sourceProvider": "local-model",
+          "sourceProviderLabel": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)",
+          "sourceTitle": "Generated illustration",
+          "sourceWidth": 640,
+          "sourceHeight": 1024,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0095,
+          "upscaled": true,
+          "fullBleed": true,
+          "ambientWrap": false,
+          "warnings": [
+            "Original generated illustration — not a published cover or a faithful scan.",
+            "Check character anatomy, spelling and whether this art suits the story before printing.",
+            "The illustration fills the card edge-to-edge; the title is overlaid typography, not model-generated lettering. Proofread it at card size.",
+            "The portrait painting was resampled to the exact 720 × 1141 print master; inspect fine detail before printing."
+          ],
+          "generator": "Qwen-Image-Edit 2511 (local, portrait, 4-step Lightning)"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-81a97ad05e",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL15061338W",
+          "title": "The Missing Trophy",
+          "authors": [
+            "Greta Example",
+            "Robert Sample"
+          ],
+          "width": 333,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-clean-a",
+      "title": "Pip the Mouse",
+      "author": "Abby Sample",
+      "chosenTreatmentId": "t-8bb0c46726",
+      "lastRun": {
+        "at": "2026-12-24T06:44:33Z",
+        "refresh": true,
+        "found": 5,
+        "newSources": 4,
+        "errors": [],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-8bb0c46726",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-7ef1895ff5",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1176,
+          "sourceHeight": 1800,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0341,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "selectionNote": "Apple Books standard portrait is crisp and uses Pip's real illustrated cover; compared with the supplied square it is a different, cleaner published artwork, not an upscaled thumbnail.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-699f06ecdd",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-0d99221c09",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1520,
+          "sourceHeight": 2327,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0339,
+          "rankScore": 99.77,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.7,
+          "rejected": true,
+          "reviewNote": "Special edition with a red stickers-inside badge and added 'Super Pip-tastic' lettering; the standard Apple portrait is the cleaner cover.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-9d2e7c3e2a",
+          "kind": "portrait",
+          "kindLabel": "Centre-cropped portrait",
+          "sourceId": "s-f23c9c257b",
+          "sourceProvider": "google-books",
+          "sourceProviderLabel": "Google Books",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 1652,
+          "sourceHeight": 2253,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.1394,
+          "rankScore": 98.91,
+          "upscaled": false,
+          "printQuality": 96.1,
+          "relevance": 99.7,
+          "warnings": [
+            "Heavy centre crop: fitting the 1652 × 2253 source discards about 14% of one dimension. Inspect title, characters and edges.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-f4f00bdad3",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-86ef7d37d8",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "Pip the Mouse",
+          "sourceWidth": 327,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.0351,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Wrong volume: the artwork is Pip the Mouse: The Wrong Volume, a different book, even though the work-level metadata title matched. Metadata alone is not enough.",
+          "warnings": [
+            "Open Library scan (327 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-7ef1895ff5",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "828750150",
+          "title": "Pip the Mouse",
+          "authors": [
+            "Abby Sample"
+          ],
+          "width": 1176,
+          "height": 1800,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-0d99221c09",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "VRehEQAAQBAJ",
+          "title": "Pip the Mouse",
+          "authors": [
+            "Abby Sample"
+          ],
+          "width": 1520,
+          "height": 2327,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-f23c9c257b",
+          "provider": "google-books",
+          "providerLabel": "Google Books",
+          "externalId": "OqATAwAAQBAJ",
+          "title": "Pip the Mouse",
+          "authors": [
+            "Abby Sample"
+          ],
+          "width": 1652,
+          "height": 2253,
+          "relevance": 99.7,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 96.1
+        },
+        {
+          "id": "s-86ef7d37d8",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL19989220W",
+          "title": "Pip the Mouse",
+          "authors": [
+            "Abby Sample"
+          ],
+          "width": 327,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    },
+    {
+      "id": "pilot-clean-b",
+      "title": "The Little Bear Next Door",
+      "author": "Martin Example",
+      "chosenTreatmentId": "t-ef05e47890",
+      "lastRun": {
+        "at": "2026-12-24T06:44:38Z",
+        "refresh": true,
+        "found": 17,
+        "newSources": 3,
+        "errors": [
+          "Google Books: The Little Bear Next Door — ValueError: placeholder image (generic 'image not available'), not book artwork",
+          "Google Books: The Little Bear Next Door — ValueError: placeholder image (generic 'image not available'), not book artwork"
+        ],
+        "searchErrors": []
+      },
+      "state": "chosen",
+      "searchLog": [
+        {}
+      ],
+      "treatments": [
+        {
+          "id": "t-ef05e47890",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-b9d923f47a",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Little Bear Next Door",
+          "sourceWidth": 1200,
+          "sourceHeight": 1697,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.1076,
+          "rankScore": 99.92,
+          "upscaled": false,
+          "printQuality": 100.0,
+          "relevance": 99.9,
+          "selectionNote": "Apple Books portrait is clean, balanced and readable at small size. It is a different published edition from the warmer station illustration in the friend's example; the lab does not pretend it retrieved that exact variant.",
+          "warnings": [
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-c07f8c1094",
+          "kind": "portrait",
+          "kindLabel": "Centre-cropped portrait",
+          "sourceId": "s-9d5650f916",
+          "sourceProvider": "apple-books",
+          "sourceProviderLabel": "Apple Books",
+          "sourceTitle": "The Little Bear Next Door",
+          "sourceWidth": 1200,
+          "sourceHeight": 1613,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.1518,
+          "rankScore": 99.06,
+          "upscaled": false,
+          "printQuality": 96.1,
+          "relevance": 99.9,
+          "rejected": true,
+          "reviewNote": "Valid anniversary edition, but its right-aligned lettering is pushed very close to the edge by the 15% centre crop. The first Apple portrait is cleaner.",
+          "warnings": [
+            "Heavy centre crop: fitting the 1200 × 1613 source discards about 15% of one dimension. Inspect title, characters and edges.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        },
+        {
+          "id": "t-a8c7f8b2f4",
+          "kind": "portrait",
+          "kindLabel": "Published portrait",
+          "sourceId": "s-f3c3e9e00e",
+          "sourceProvider": "open-library",
+          "sourceProviderLabel": "Open Library",
+          "sourceTitle": "The Little Bear Next Door",
+          "sourceWidth": 320,
+          "sourceHeight": 500,
+          "width": 720,
+          "height": 1141,
+          "cropLoss": 0.014,
+          "rankScore": 90.8,
+          "upscaled": true,
+          "printQuality": 59.6,
+          "relevance": 99.6,
+          "rejected": true,
+          "reviewNote": "Low-resolution washed-out 320 × 500 scan; its yellow, differently drawn bear does not read clearly as The Little Bear beside the chosen edition, so it is not suitable cover material for this card.",
+          "warnings": [
+            "Open Library scan (320 × 500 px): work-level metadata can point to another edition, volume or translated scan. Inspect stickers, stamps, banners, title and language. This scan is below 720 × 1141 and was enlarged for the print master.",
+            "Metadata matched automatically; printed title/author/edition have not been OCR-verified."
+          ],
+          "generator": "coverlab-deterministic"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s-b9d923f47a",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "1481128551",
+          "title": "The Little Bear Next Door",
+          "authors": [
+            "Martin Example"
+          ],
+          "width": 1200,
+          "height": 1697,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 100.0
+        },
+        {
+          "id": "s-9d5650f916",
+          "provider": "apple-books",
+          "providerLabel": "Apple Books",
+          "externalId": "658046184",
+          "title": "The Little Bear Next Door",
+          "authors": [
+            "Martin Example"
+          ],
+          "width": 1200,
+          "height": 1613,
+          "relevance": 99.9,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 96.1
+        },
+        {
+          "id": "s-f3c3e9e00e",
+          "provider": "open-library",
+          "providerLabel": "Open Library",
+          "externalId": "/works/OL10490647W",
+          "title": "The Little Bear Next Door",
+          "authors": [
+            "Martin Example"
+          ],
+          "width": 320,
+          "height": 500,
+          "relevance": 99.6,
+          "titleSim": 1.0,
+          "authorSim": 1.0,
+          "matchType": "exact",
+          "printQuality": 59.6
+        }
+      ]
+    }
+  ]
+}

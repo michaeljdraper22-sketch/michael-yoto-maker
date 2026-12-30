@@ -162,7 +162,11 @@ def load_all() -> None:
     JOB_ROOT.mkdir(parents=True, exist_ok=True)
     with _lock:
         for entry in JOB_ROOT.iterdir():
-            if not entry.is_dir():
+            # delete(..., keep_audio=True) moves a job to "<id>-deleted" as a
+            # recovery copy. That folder is backup material, not a live job;
+            # loading it would resurrect a deliberately removed card on every
+            # restart.
+            if not entry.is_dir() or entry.name.endswith("-deleted"):
                 continue
             state_file = entry / "job.json"
             if not state_file.exists():

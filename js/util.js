@@ -219,10 +219,16 @@ window.YM = window.YM || {};
     return `<svg viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" aria-hidden="true">${paths[name] || ''}</svg>`;
   };
 
-  YM.toast = (msg, kind, ms) => {
+  YM.toast = (msg, kind, ms, key) => {
     const root = document.getElementById('toasts');
     if (!root) return;
+    // Keyed notices replace their previous version, so pressing + Add sheet
+    // several times repaints one status pill instead of stacking a tall pile.
+    if (key) Array.from(root.querySelectorAll('.toast[data-toast-key]')).forEach((old) => {
+      if (old.dataset.toastKey === key) old.remove();
+    });
     const t = YM.el('div', { class: 'toast ' + (kind || ''), text: msg });
+    if (key) t.dataset.toastKey = key;
     root.appendChild(t);
     setTimeout(() => {
       t.style.transition = 'opacity .25s, transform .25s';

@@ -383,7 +383,7 @@ def test_author_only_youtube_asks_for_a_deeper_result_slice():
 def test_discover_ui_exposes_author_mode_and_each_service_as_a_filter():
     js = (ROOT / "js" / "library.js").read_text(encoding="utf-8")
     for filter_name in (
-        "librivox", "archive", "youtube", "overdrive", "hoopla",
+        "librivox", "archive", "youtube", "spotify", "overdrive", "hoopla",
         "abb", "mam", "stremio", "epic", "saved",
     ):
         assert f'data-filter="{filter_name}"' in js, filter_name

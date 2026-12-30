@@ -166,30 +166,45 @@
       ctx.restore();
     }
 
-    if (layer.shadow) {
-      ctx.shadowColor = layer.shadowColor || '#000000';
-      ctx.shadowBlur = (layer.shadowBlur || 0) * (ctx._ppmm || 4);
-      ctx.shadowOffsetX = (layer.shadowX || 0) * (ctx._ppmm || 4);
-      ctx.shadowOffsetY = (layer.shadowY || 0) * (ctx._ppmm || 4);
-    }
-
     R.applyTextState(ctx, layer);
     ctx.textAlign = layer.align === 'left' ? 'left' : layer.align === 'right' ? 'right' : 'center';
     const tx = layer.align === 'left' ? m.pad : layer.align === 'right' ? b.w - m.pad : b.w / 2;
     const stroke = layer.strokeWidth > 0 && layer.strokeColor;
+    const fill = layer.color || '#ffffff';
+    ctx.fillStyle = fill;
     if (stroke) {
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
       ctx.strokeStyle = layer.strokeColor;
       ctx.lineWidth = layer.strokeWidth;
     }
-    ctx.fillStyle = layer.color || '#ffffff';
+
+    // Cast one shadow from the outer letter silhouette. Painting a shadow on
+    // both the stroke and the fill (the old way) stacked two dark copies and
+    // made the text look much heavier than the live text editor.
+    if (layer.shadow) {
+      ctx.save();
+      ctx.shadowColor = layer.shadowColor || '#000000';
+      ctx.shadowBlur = (layer.shadowBlur || 0) * (ctx._ppmm || 4);
+      ctx.shadowOffsetX = (layer.shadowX || 0) * (ctx._ppmm || 4);
+      ctx.shadowOffsetY = (layer.shadowY || 0) * (ctx._ppmm || 4);
+      for (let i = 0; i < m.lines.length; i++) {
+        if (!m.lines[i]) continue;
+        const y = m.pad + i * m.lineH;
+        if (stroke) ctx.strokeText(m.lines[i], tx, y);
+        else ctx.fillText(m.lines[i], tx, y);
+      }
+      ctx.restore();
+    }
+
+    // Match the editor's standard outlined lettering: solid fill first, then
+    // one clean centred outline. No shadow is attached to either operation.
     for (let i = 0; i < m.lines.length; i++) {
       const line = m.lines[i];
       if (!line) continue;
       const y = m.pad + i * m.lineH;
-      if (stroke) ctx.strokeText(line, tx, y);
       ctx.fillText(line, tx, y);
+      if (stroke) ctx.strokeText(line, tx, y);
       if (layer.underline) {
         const w = m.widths[i];
         let ux = tx;
@@ -337,9 +352,26 @@
 
   R.drawSelection = (ctx, project, state, ppmm) => {
     const sel = state.selectedCard;
+    const selectedCards = Array.isArray(state.selectedCards) ? state.selectedCards : [];
     const layerId = state.selectedLayerId;
     const lineW = 1.5 / ppmm;
     const accent = '#ffb020';
+
+    // Extra Ctrl-click selected cards (for example an empty destination) get
+    // a blue outline so both halves of the pair are clear at a glance.
+    for (const index of selectedCards) {
+      if (index === sel || !project.cards[index]) continue;
+      const rect = YM.cardRect(project, index);
+      ctx.save();
+      ctx.fillStyle = 'rgba(91,140,255,.09)';
+      YM.roundRect(ctx, rect.x, rect.y, rect.w, rect.h, rect.r);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(116,158,255,.98)';
+      ctx.lineWidth = 2.2 / ppmm;
+      YM.roundRect(ctx, rect.x - 0.6 / ppmm, rect.y - 0.6 / ppmm, rect.w + 1.2 / ppmm, rect.h + 1.2 / ppmm, rect.r + 0.6 / ppmm);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (sel != null && project.cards[sel]) {
       const rect = YM.cardRect(project, sel);

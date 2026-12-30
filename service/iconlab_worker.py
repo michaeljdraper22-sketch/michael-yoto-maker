@@ -59,6 +59,23 @@ def _now() -> str:
     return iconlab.utcnow()
 
 
+def lifecycle(event: str, **fields) -> None:
+    """Append a UTC, machine-readable lifecycle event beside the text log.
+
+    The plain worker log is for people and only has local HH:MM:SS.  Duration
+    accounting uses these immutable UTC timestamps instead of parsing prose.
+    Telemetry failures must never stop a generation job.
+    """
+    try:
+        path = iconlab.data_root() / "logs" / "lifecycle.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        row = {"ts": _now(), "event": event, "pid": os.getpid(), **fields}
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    except Exception:
+        pass
+
+
 def _cancel_requested(jid: str) -> bool:
     return iconlab._cancel_path(jid).is_file()
 
@@ -301,12 +318,17 @@ def _fixed_brief_h3(job: dict) -> str:
 
 
 def build_starter_prompts(job: dict) -> list[dict]:
-    """Four different composition/pose/expression/treatment prompt records."""
+    """Different composition/pose/expression/treatment prompt records.
+
+    The normal contract is four slots.  An explicitly queued lean starter job
+    may have two (A-B); the count always comes from the frozen job slots.
+    """
     refs = job.get("references") or []
     h3 = _is_h3_image(job)
     ref_text = _reference_block(refs, 1, h3)
     guidance = str(job.get("guidance") or "").strip()
     out = []
+    total = len(job.get("slots") or [])
     for index, slot in enumerate(job.get("slots") or []):
         letter = str(slot.get("slot") or "ABCD"[index])
         story = _is_story_ensemble(job)
@@ -316,15 +338,15 @@ def build_starter_prompts(job: dict) -> list[dict]:
         if h3:
             prompt = (
                 lead + ref_text + " " + _fixed_brief_h3(job) + " " + template["direction"] + " "
-                "This is starter %s in a set of four genuinely different raw illustrations: vary framing, pose, expression and environment treatment from the other letters, "
-                "while keeping the named characters, their relative sizes, the palette cues and the exact must-show story beat fixed." % letter
+                "This is starter %s in a set of %d genuinely different raw illustrations: vary framing, pose, expression and environment treatment from the other letters, "
+                "while keeping the named characters, their relative sizes, the palette cues and the exact must-show story beat fixed." % (letter, total or 4)
             )
         else:
             prompt = (
                 lead + ref_text + " Create a brand-new finished storybook illustration for a children's audio card icon. "
                 + _fixed_brief(job) + " " + template["direction"] + " "
-                "This is starter %s in a set of four genuinely different raw illustrations: vary composition, pose, expression and treatment from the other letters, "
-                "while keeping the named characters, palette cues and must-show story beat fixed." % letter
+                "This is starter %s in a set of %d genuinely different raw illustrations: vary composition, pose, expression and treatment from the other letters, "
+                "while keeping the named characters, palette cues and must-show story beat fixed." % (letter, total or 4)
             )
         if guidance:
             prompt += " USER GUIDANCE / FEEDBACK FOR THIS ROUND (follow it closely): " + guidance
@@ -476,6 +498,11 @@ def build_workflow(ref_files: list[str], prompt: str, negative: str, seed: int, 
     if _is_h3_image(opts):
         return _build_minimax_h3_workflow(ref_files, prompt, seed, out_prefix, opts)
     size = int(opts.get("size") or 384)
+    # Qwen-Image-Edit-2511 also accepts rectangular latents. Cover Art Lab
+    # requests a tall portrait canvas explicitly; existing Icon Lab jobs omit
+    # width/height and keep the exact square behaviour below.
+    width = max(64, int(opts.get("width") or size) // 16 * 16)
+    height = max(64, int(opts.get("height") or size) // 16 * 16)
     steps = int(opts.get("steps") or 4)
     cfg = float(opts.get("cfg") if opts.get("cfg") is not None else 1.0)
     unet = str(opts.get("model") or "qwen-image-edit-2511-Q2_K.gguf")
@@ -508,7 +535,7 @@ def build_workflow(ref_files: list[str], prompt: str, negative: str, seed: int, 
     for i, rel in enumerate(ref_files, 1):
         img = add("load%d" % i, "LoadImage", {"image": rel})
         img = add("scale%d" % i, "ImageScale", {"image": img, "upscale_method": "lanczos",
-                                                "width": size, "height": size, "crop": "center"})
+                                                "width": width, "height": height, "crop": "center"})
         refs.append(img)
     pos_inputs = {"clip": clip, "vae": vae, "prompt": prompt}
     neg_inputs = {"clip": clip, "vae": vae, "prompt": negative}
@@ -1387,6 +1414,7 @@ def run_worker() -> int:
     iconlab._write_json(iconlab._pid_path(), {"pid": my_pid, "startedAt": _now(),
                                               "managedBy": "iconlab_worker", "token": secrets.token_hex(6)})
     manager: ComfyManager | SdCppManager | None = None
+    lifecycle("worker_start", root=str(root))
     log("worker pid %d started; root %s" % (my_pid, root))
     try:
         while True:
@@ -1508,6 +1536,7 @@ def run_worker() -> int:
             except OSError:
                 pass
         _engine("idle_stopped", "idle — stopped")
+        lifecycle("worker_exit")
         log("worker pid %d exiting; engine idle — stopped" % my_pid)
     return 0
 

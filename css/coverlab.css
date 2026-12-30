@@ -40,6 +40,10 @@
 .cv-fineprint span{display:flex;align-items:center;gap:6px}
 .cv-fineprint span:not(:last-child)::after{content:"·";margin-left:17px;color:#545b65}
 .cv-fineprint i{width:5px;height:5px;border-radius:50%;background:var(--cv-good);display:inline-block}
+.cv--detail .cv-head{padding-top:23px;padding-bottom:13px;align-items:center}
+.cv--detail .cv-head h1,.cv--detail .cv-head p,.cv--detail .cv-fineprint{display:none}
+.cv--detail .cv-headactions{flex-direction:row;align-items:center;gap:18px}
+.cv--detail .cv-detailtop{padding-top:14px}
 .cv-board,.cv-detail{max-width:1620px;width:100%;margin:0 auto;padding:0 44px 80px;flex:1}
 .cv-boardbar{display:flex;align-items:center;gap:12px;padding-top:24px;margin-bottom:22px}
 .cv-filters{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--cv-line);background:rgba(8,11,15,.35);border-radius:10px}
@@ -158,6 +162,7 @@
 .cv-tlabelrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;min-height:19px}
 .cv-kind{display:inline-flex;align-items:center;border-radius:5px;padding:3px 6px;font-size:8px;font-weight:800;letter-spacing:.55px;text-transform:uppercase;line-height:1.15;background:#313a49;color:#c4ceda;border:1px solid rgba(255,255,255,.065)}
 .cv-kind--portrait{background:rgba(103,167,161,.11);color:#a7d8d2;border-color:rgba(103,167,161,.25)}
+.cv-kind--trimmed{background:rgba(222,170,104,.1);color:#f0c996;border-color:rgba(222,170,104,.25)}
 .cv-kind--original{background:rgba(179,143,223,.1);color:#d4b9f4;border-color:rgba(179,143,223,.25)}
 .cv-chosenmark{font-size:7.5px;font-weight:850;letter-spacing:.72px;color:var(--cv-amber);white-space:nowrap}
 .cv-proof{display:block;width:100%;aspect-ratio:720/1141;border-radius:6px;overflow:hidden;background:#0d1219;border:1px solid rgba(255,255,255,.09);box-shadow:0 3px 11px rgba(0,0,0,.26)}
@@ -194,6 +199,7 @@
 .cv-tcard.is-rejected{border-style:dashed;background:#151b23}
 .cv-tcard.is-rejected .cv-proof,.cv-tcard.is-rejected .cv-tsource,.cv-tcard.is-rejected .cv-tmeta,.cv-tcard.is-rejected .cv-tsummary{opacity:.47}
 .cv-rejectstamp{position:absolute;right:14px;top:95px;transform:rotate(5deg);border:1px solid rgba(243,161,155,.6);border-radius:5px;background:rgba(36,22,22,.85);padding:4px 9px;color:#ffc2bc;font-size:10px;font-weight:750;letter-spacing:.35px;pointer-events:none}
+.cv-reviewnote{font-size:9.5px;line-height:1.55;color:#e4b1a9;margin:0 0 8px;padding:6px 7px;border-radius:6px;background:rgba(243,161,155,.07);border:1px solid rgba(243,161,155,.2)}
 .cv-empty--detail{min-height:400px;padding:50px 30px;background:linear-gradient(180deg,rgba(28,35,46,.42),rgba(20,26,35,.24))}
 .cv-empty--detail .cv-emptyart{width:61px;height:61px;font-size:28px;border-radius:17px;background:rgba(241,183,103,.07);border-color:rgba(241,183,103,.2)}
 .cv-empty--detail h3{font-size:29px;max-width:540px;line-height:1.14}

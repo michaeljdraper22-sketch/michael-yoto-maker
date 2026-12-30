@@ -98,7 +98,7 @@ def scrub(text) -> str:
 def _known_config_secrets() -> list[str]:
     """Exact sensitive values currently stored in config (backstop only)."""
     values: set[str] = set()
-    sensitive = ("password", "token", "apikey", "cardnumber", "pin",
+    sensitive = ("password", "secret", "token", "apikey", "cardnumber", "pin",
                  "identity", "accesskey", "contactemail", "email",
                  "clientid", "deviceid")
 

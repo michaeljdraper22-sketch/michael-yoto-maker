@@ -24,7 +24,19 @@ desktop.ini
 /deliverables/
 /cover-atlas/
 /cover-work/
-/tools/
 /HANDOFF - *.md
 /ICON LAB - *.md
 /ICON LAB - *.png
+/TEST RUN - *.md
+/BFG-QWEN-TEST-PROMPT.md
+/COVER ART LAB - *.md
+/dsh-plugins/
+/docs/PLAN-*.md
+/docs/COVER-ART-DIRECTOR-MILESTONE-1.md
+/docs/ICONLAB-LEAN-IMPLEMENTATION-REPORT.md
+
+# Selected public helper tools live in tools/; other working scripts stay local.
+/tools/*
+!/tools/iconlab_lean.py
+!/tools/lean_research.py
+!/tools/lean_usage.py

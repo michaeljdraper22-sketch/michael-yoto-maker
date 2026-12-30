@@ -1,0 +1,4 @@
+# Kept deliberately small: the GitHub-hosted runner only needs the pixel
+# finisher, not the local app's downloaders, browser drivers or model runtimes.
+numpy>=2.0
+Pillow>=10.0

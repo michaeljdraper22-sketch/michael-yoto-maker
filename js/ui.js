@@ -28,15 +28,40 @@
     if (!el || !project()) return;
     const L = YM.getLayout(project());
     el.style.gridTemplateColumns = `repeat(${L.cols}, minmax(0,1fr))`;
+    const picked = YM.App.selectedCardIndices ? YM.App.selectedCardIndices() : [state().selectedCard];
     let html = '';
     for (let i = 0; i < project().cards.length; i++) {
       const card = project().cards[i];
       const active = state().selectedCard === i;
-      html += `<button class="card-chip ${active ? 'active' : ''} ${YM.hasContent(card) ? 'has-content' : ''}" data-card="${i}" title="Card ${i + 1}${YM.hasContent(card) ? ' — has a design' : ' — empty'}">${i + 1}</button>`;
+      const hasDesign = YM.hasContent(card);
+      const additionallySelected = !active && picked.includes(i);
+      const pickedNote = additionallySelected ? (hasDesign ? ' — selected' : ' — selected as the duplicate destination') : '';
+      html += `<button class="card-chip ${active ? 'active' : ''} ${additionallySelected ? 'also-selected' : ''} ${hasDesign ? 'has-content' : ''}" data-card="${i}" title="Card ${i + 1}${hasDesign ? ' — has a design' : ' — empty'}${pickedNote}">${i + 1}</button>`;
     }
     el.innerHTML = html;
     const count = $('#cardCount');
     if (count) count.textContent = `${project().cards.length} · ${L.cols}×${L.rows}`;
+    const duplicate = $('#btnDuplicateCard');
+    if (duplicate) {
+      const activeIndex = state().selectedCard;
+      const source = activeIndex == null ? null : project().cards[activeIndex];
+      const plan = source ? YM.resolveCardDuplicate(project(), activeIndex, picked) : { source: -1, target: -1 };
+      const target = plan.target;
+      const pickedDestination = plan.source >= 0 && target >= 0 && target !== plan.source && picked.includes(target);
+      // Keep this clickable: if it cannot run, the click explains why instead
+      // of leaving a greyed-out button with no visible explanation.
+      duplicate.disabled = false;
+      duplicate.setAttribute('aria-disabled', target < 0 ? 'true' : 'false');
+      duplicate.title = !source
+        ? 'Select a designed card to duplicate'
+        : plan.source < 0
+          ? 'This card is empty — add something to duplicate or Ctrl-click a finished card'
+          : target < 0
+            ? 'No empty sticker spaces left — clear a card to make room'
+            : pickedDestination
+              ? `Copy card ${plan.source + 1} exactly into the selected empty card ${target + 1}`
+              : `Copy card ${plan.source + 1} exactly into the nearby empty card ${target + 1}`;
+    }
   };
 
   $('#cardNav') && document.addEventListener('click', (e) => {
@@ -44,9 +69,234 @@
     if (!chip) return;
     const i = Number(chip.dataset.card);
     if (isNaN(i)) return;
-    YM.App.selectCard(i);
+    if (e.ctrlKey || e.metaKey) YM.App.toggleCardSelection(i);
+    else YM.App.selectCard(i);
     YM.App.ensureCardVisible(i);
   });
+
+  /* ------------------------------------------------------------------ */
+  /* sheet navigator (bottom filmstrip)                                 */
+  /* ------------------------------------------------------------------ */
+
+  const sheetDock = { syncTimer: null, wheelReadyAt: 0 };
+
+  function sheetSummary(sheet) {
+    const n = YM.Sheets.countDesigns(sheet);
+    const cards = sheet.cards.length;
+    return n ? `${n} design${n === 1 ? '' : 's'}` : `Blank · ${cards} card${cards === 1 ? '' : 's'}`;
+  }
+
+  UI.paintSheetThumb = function (canvas, sheet) {
+    if (!canvas || !sheet || !sheet.page) return;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const pw = Math.max(1, Number(sheet.page.width) || 1);
+    const ph = Math.max(1, Number(sheet.page.height) || 1);
+    const tw = canvas.width;
+    const th = canvas.height;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, tw, th);
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, tw, th);
+    c.setTransform(tw / pw, 0, 0, th / ph, 0, 0);
+    YM.Render.drawPage(c, sheet, {
+      ppmm: tw / pw,
+      forExport: true,
+      showGuides: false,
+      cutGuides: false,
+      pageColor: '#ffffff',
+    });
+    c.restore();
+  };
+
+  UI.buildSheetDock = function () {
+    const strip = $('#sheetStrip');
+    const s = state();
+    if (!strip || !s.sheets || !s.sheets.length) return;
+    const sheets = s.sheets;
+    strip.innerHTML = sheets.map((sheet, i) => {
+      const active = i === s.activeSheet;
+      const summary = sheetSummary(sheet);
+      return `<div class="sheet-tab${active ? ' active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" tabindex="${active ? '0' : '-1'}" data-sheet-index="${i}" title="Sheet ${i + 1} — ${esc(summary)}">
+        <span class="sheet-thumb-frame"><canvas class="sheet-thumb" width="144" height="${Math.max(1, Math.round((144 * sheet.page.height) / sheet.page.width))}" aria-hidden="true"></canvas></span>
+        <span class="sheet-tab-meta"><span class="sheet-tab-name">Sheet ${i + 1}</span><span class="sheet-tab-sub">${esc(summary)}</span></span>
+        <button class="sheet-del" type="button" data-del-sheet="${i}" ${sheets.length <= 1 ? 'disabled' : ''} title="${sheets.length <= 1 ? 'Keep at least one sheet' : `Delete Sheet ${i + 1}`}" aria-label="Delete Sheet ${i + 1}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>`;
+    }).join('');
+    const count = $('#sheetCount');
+    if (count) count.textContent = String(sheets.length);
+    const add = $('#btnAddSheet');
+    if (add) {
+      const limit = sheets.length >= YM.Sheets.MAX_SHEETS;
+      add.disabled = limit;
+      add.title = limit ? `This project is at the ${YM.Sheets.MAX_SHEETS}-sheet limit` : 'Add a blank sheet';
+    }
+    UI.refreshSheetDock();
+    UI.scrollSheetIntoView(s.activeSheet);
+  };
+
+  /** Re-paint previews and refresh labels without disturbing the scroll position. */
+  UI.refreshSheetDock = function (opts = {}) {
+    const strip = $('#sheetStrip');
+    const s = state();
+    if (!strip || !s.sheets || !s.sheets.length) return;
+    const tabs = $$('.sheet-tab', strip);
+    if (tabs.length !== s.sheets.length) {
+      UI.buildSheetDock();
+      return;
+    }
+    s.sheets.forEach((sheet, i) => {
+      const tab = tabs[i];
+      const active = i === s.activeSheet;
+      const summary = sheetSummary(sheet);
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+      tab.title = `Sheet ${i + 1} — ${summary}`;
+      const sub = tab.querySelector('.sheet-tab-sub');
+      if (sub) sub.textContent = summary;
+      const del = tab.querySelector('.sheet-del');
+      if (del) {
+        del.disabled = s.sheets.length <= 1;
+        del.title = s.sheets.length <= 1 ? 'Keep at least one sheet' : `Delete Sheet ${i + 1}`;
+      }
+      if (!opts.activeOnly || active) UI.paintSheetThumb(tab.querySelector('canvas'), sheet);
+    });
+    const count = $('#sheetCount');
+    if (count) count.textContent = String(s.sheets.length);
+    const add = $('#btnAddSheet');
+    if (add) {
+      const limit = s.sheets.length >= YM.Sheets.MAX_SHEETS;
+      add.disabled = limit;
+      add.title = limit ? `This project is at the ${YM.Sheets.MAX_SHEETS}-sheet limit` : 'Add a blank sheet';
+    }
+    UI.updateSheetScrollUi();
+  };
+
+  UI.scheduleSheetDockSync = function () {
+    if (sheetDock.syncTimer) clearTimeout(sheetDock.syncTimer);
+    sheetDock.syncTimer = setTimeout(() => {
+      sheetDock.syncTimer = null;
+      UI.refreshSheetDock({ activeOnly: true });
+    }, 140);
+  };
+
+  UI.updateSheetScrollUi = function () {
+    const slider = $('#sheetScroll');
+    if (!slider || !YM.App || !YM.App.S) return;
+    const s = state();
+    const total = s.sheets ? s.sheets.length : 1;
+    const active = Math.max(0, Math.min(total - 1, s.activeSheet || 0));
+    const last = Math.max(0, total - 1);
+    const ratio = last > 0 ? active / last : 0;
+    slider.min = '0';
+    slider.max = String(last);
+    slider.step = '1';
+    slider.value = String(active);
+    slider.disabled = total <= 1;
+    slider.style.setProperty('--p', (ratio * 100).toFixed(1) + '%');
+    slider.setAttribute('aria-valuetext', `Sheet ${active + 1} of ${total}`);
+    const prev = $('#sheetScrollPrev');
+    const next = $('#sheetScrollNext');
+    if (prev) prev.disabled = active <= 0;
+    if (next) next.disabled = active >= last;
+  };
+
+  UI.scrollSheetIntoView = function (index) {
+    const strip = $('#sheetStrip');
+    if (!strip || strip.clientWidth <= 0) return;
+    const tab = strip.querySelector(`.sheet-tab[data-sheet-index="${index}"]`);
+    if (!tab) return;
+    const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    const left = tab.offsetLeft - Math.max(0, (strip.clientWidth - tab.offsetWidth) / 2);
+    strip.scrollLeft = YM.clamp(left, 0, max);
+    UI.updateSheetScrollUi();
+  };
+
+  UI.focusSheetTab = function (index) {
+    const strip = $('#sheetStrip');
+    const tab = strip && strip.querySelector(`.sheet-tab[data-sheet-index="${index}"]`);
+    if (tab) {
+      try { tab.focus({ preventScroll: true }); } catch (e) { tab.focus(); }
+      UI.scrollSheetIntoView(index);
+    }
+  };
+
+  (function bindSheetDock() {
+    const strip = $('#sheetStrip');
+    const slider = $('#sheetScroll');
+    if (!strip) return;
+    strip.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del-sheet]');
+      if (del) {
+        e.stopPropagation();
+        YM.App.deleteSheet(Number(del.dataset.delSheet));
+        return;
+      }
+      const tab = e.target.closest('.sheet-tab');
+      if (!tab) return;
+      YM.App.switchSheet(Number(tab.dataset.sheetIndex));
+    });
+    strip.addEventListener('keydown', (e) => {
+      if (e.target.closest('[data-del-sheet]')) return;
+      const tab = e.target.closest('.sheet-tab');
+      if (!tab) return;
+      const i = Number(tab.dataset.sheetIndex);
+      const n = YM.App.S.sheets.length;
+      let next = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(n - 1, i + 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = Math.max(0, i - 1);
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = n - 1;
+      else if (e.key === 'Enter' || e.key === ' ') next = i;
+      else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        YM.App.deleteSheet(i);
+        return;
+      }
+      if (next == null) return;
+      e.preventDefault();
+      if (next !== YM.App.S.activeSheet) YM.App.switchSheet(next, { focusTab: true });
+      else UI.focusSheetTab(next);
+    });
+    // A mouse-wheel over the filmstrip steps directly to the next/previous
+    // page and brings its tab into view. The canvas keeps wheel-to-zoom.
+    strip.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) return;
+      const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!raw) return;
+      e.preventDefault();
+      const now = (window.performance && performance.now) ? performance.now() : Date.now();
+      if (now < sheetDock.wheelReadyAt) return;
+      const s = YM.App.S;
+      const next = YM.clamp((s.activeSheet || 0) + (raw > 0 ? 1 : -1), 0, s.sheets.length - 1);
+      if (next === s.activeSheet) return;
+      sheetDock.wheelReadyAt = now + 170;
+      YM.App.switchSheet(next);
+    }, { passive: false });
+    if (slider) slider.addEventListener('input', () => {
+      const target = Number(slider.value);
+      if (target !== YM.App.S.activeSheet) YM.App.switchSheet(target);
+    });
+    const stepSheet = (dir) => {
+      const s = YM.App.S;
+      const target = YM.clamp((s.activeSheet || 0) + dir, 0, s.sheets.length - 1);
+      if (target !== s.activeSheet) YM.App.switchSheet(target);
+    };
+    const prev = $('#sheetScrollPrev');
+    const next = $('#sheetScrollNext');
+    if (prev) prev.addEventListener('click', () => stepSheet(-1));
+    if (next) next.addEventListener('click', () => stepSheet(1));
+    const add = $('#btnAddSheet');
+    if (add) add.addEventListener('click', () => YM.App.addSheet());
+    window.addEventListener('resize', () => UI.updateSheetScrollUi());
+    if ('ResizeObserver' in window) {
+      try { new ResizeObserver(() => UI.updateSheetScrollUi()).observe(strip); } catch (e) { /* ignore */ }
+    }
+  })();
 
   /* ------------------------------------------------------------------ */
   /* inspector building                                                 */
@@ -163,7 +413,7 @@
         ${sliderRow({ field: 'letterSpacing', label: 'Letter spacing', value: l.letterSpacing, min: -1.5, max: 4, step: 0.02, unit: ' mm', dec: 2 })}
         <div class="row" style="margin-top:4px">
           <button class="chip ${l.shadow ? 'accent' : ''}" data-act="text-shadow">Shadow</button>
-          <button class="chip" data-act="duplicate-layer">Duplicate</button>
+          <button class="chip" data-act="duplicate-layer" title="Copy just this layer onto the same card">Duplicate layer</button>
           <button class="chip" data-act="delete-layer">Delete</button>
         </div>
       </div>`;
@@ -248,7 +498,7 @@
         ${sliderRow({ field: 'strokeWidth', label: 'Stroke width', value: l.strokeWidth, min: 0, max: 5, step: 0.05, unit: ' mm', dec: 2 })}
         ${l.shape !== 'ellipse' ? sliderRow({ field: 'radius', label: 'Corner radius', value: l.radius, min: 0, max: 30, step: 0.2, unit: ' mm', dec: 1 }) : ''}
         <div class="row">
-          <button class="chip" data-act="duplicate-layer">Duplicate</button>
+          <button class="chip" data-act="duplicate-layer" title="Copy just this layer onto the same card">Duplicate layer</button>
           <button class="chip" data-act="delete-layer">Delete</button>
         </div>
       </div>`;
@@ -303,11 +553,12 @@
         <div class="chip-row" style="margin-top:7px">
           <button class="chip" data-act="copy-card">Copy design</button>
           <button class="chip" data-act="paste-card" ${state().clipboardCard ? '' : 'disabled style="opacity:.45"'}>Paste design</button>
-          <button class="chip" data-act="next-empty">Copy to next empty</button>
+          <button class="chip accent" data-act="duplicate-card" title="Copy the whole card into the nearest empty space">Duplicate card</button>
           <button class="chip" data-act="apply-empty">Fill empty cards</button>
           <button class="chip" data-act="clear-card">Clear card</button>
         </div>
         <div class="hint" style="margin-top:8px">Drop or paste images anywhere on a card — each card clips its own artwork, so nothing touches the neighbours.</div>
+        <div class="hint" style="margin-top:6px"><b>Copy into a particular space:</b> Ctrl-click that empty card and the finished card, then right-click the finished card and choose <b>Duplicate card</b>.</div>
       </div>`;
   }
 
@@ -603,7 +854,7 @@
       case 'copy-card': App.copyCard(); break;
       case 'paste-card': App.pasteCard(); break;
       case 'apply-empty': App.applyToEmptyCards(); break;
-      case 'next-empty': App.duplicateToNextEmpty(); break;
+      case 'duplicate-card': case 'next-empty': App.duplicateCard(); break;
       case 'clear-card': App.clearCard(); break;
       case 'page-setup': UI.openPageSetup(); break;
       case 'fit-view': YM.App.zoomFit(); break;
@@ -636,7 +887,9 @@
   UI.setProjectName = function (name) {
     const el = $('#projectName');
     if (el) el.value = name || 'Untitled sheet';
-    document.title = (name || 'Untitled sheet') + ' — Michael Yoto Maker';
+    if (YM.Shell && YM.Shell.state && YM.Shell.state.view === 'studio') {
+      document.title = (name || 'Untitled sheet') + ' — Michael Yoto Maker';
+    }
   };
 
   const TOOL_HINTS = {
@@ -659,6 +912,7 @@
     if (!project()) { right.innerHTML = ''; return; }
     const sel = selected();
     const bits = [];
+    if (s.sheets && s.sheets.length) bits.push(`<span>Sheet <b>${s.activeSheet + 1}</b>/${s.sheets.length}</span>`);
     bits.push(`<span>${fmt(project().page.width, 1)} × ${fmt(project().page.height, 1)} mm</span>`);
     bits.push(`<span>Card <b>${fmt(project().card.width, 2)} × ${fmt(project().card.height, 2)} mm</b></span>`);
     if (sel) bits.push(`<span>Card <b>${sel.cardIndex + 1}</b>/${project().cards.length}</span>`);
@@ -799,11 +1053,11 @@
       </div>`;
 
     const m = UI.modal({
-      title: isNew ? 'New sheet' : 'Page setup',
-      subtitle: isNew ? 'Choose the paper and the card/sticker size. Cards are packed as tightly as the paper allows.' : 'Change the paper, card size, spacing, or grid.',
+      title: isNew ? 'New project' : 'Page setup',
+      subtitle: isNew ? 'Start a one-sheet project. Choose the paper and card/sticker size, then add more sheets with + Add sheet.' : 'Change the paper, card size, spacing, or grid on this sheet.',
       body,
       wide: false,
-      footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="psApply">${isNew ? 'Create sheet' : 'Apply layout'}</button>`,
+      footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="psApply">${isNew ? 'Create project' : 'Apply layout'}</button>`,
     });
 
     const $r = (id) => m.root.querySelector('#' + id);
@@ -958,22 +1212,52 @@
 
   UI.openExport = function () {
     const p = project();
+    const s = state();
+    const sheets = s.sheets && s.sheets.length ? s.sheets : [p];
+    const active = s.activeSheet || 0;
     const cur = state().selectedCard == null ? 0 : state().selectedCard;
+    const selected = new Set(YM.Sheets.defaultExportSelection(sheets, active));
+    const sheetRows = sheets.map((sheet, i) => {
+      const designs = YM.Sheets.countDesigns(sheet);
+      const cards = sheet.cards.length;
+      const detail = designs
+        ? `${designs} designed card${designs === 1 ? '' : 's'} · ${cards} cards total`
+        : `Blank · ${cards} blank card${cards === 1 ? '' : 's'}`;
+      const checked = selected.has(i);
+      const th = Math.max(1, Math.round((72 * sheet.page.height) / sheet.page.width));
+      return `<label class="export-sheet-row${checked ? ' checked' : ''}" data-export-row="${i}">
+        <input type="checkbox" data-export-sheet="${i}" ${checked ? 'checked' : ''} aria-label="Sheet ${i + 1}: ${esc(detail)}">
+        <canvas class="export-sheet-thumb" width="72" height="${th}" aria-hidden="true"></canvas>
+        <span class="export-sheet-meta"><span class="export-sheet-name">Sheet ${i + 1}${i === active ? ' <em>Current</em>' : ''}</span><small>${esc(detail)}</small></span>
+      </label>`;
+    }).join('');
     const body = `
       <div class="form-grid">
         <div class="full">
-          <label class="form-label">What to export</label>
+          <label class="form-label">What to save</label>
           <div class="seg-lg" id="exScope">
-            <button data-scope="sheet" class="on">Whole sheet (${p.cards.length} cards)</button>
-            <button data-scope="card">Just card ${cur + 1}</button>
+            <button data-scope="sheet" class="on">Whole sheet${sheets.length > 1 ? `s (${p.cards.length} cards each)` : ` (${p.cards.length} cards)`}</button>
+            <button data-scope="card">Selected card ${cur + 1} only</button>
           </div>
+        </div>
+        <div class="full" id="exSheetsPanel">
+          <div class="export-sheets-head">
+            <label class="form-label">Sheets to include</label>
+            <span class="export-sheets-actions">
+              <button type="button" data-ex-select="all">All</button>
+              <button type="button" data-ex-select="none">None</button>
+              <button type="button" data-ex-select="active">Current sheet</button>
+            </span>
+          </div>
+          <div class="export-sheets" id="exSheets">${sheetRows}</div>
+          <div class="export-sheets-note">Sheets are always exported in project order.</div>
         </div>
         <div class="full">
           <label class="form-label">File format</label>
           <div class="seg-lg" id="exFormat">
             <button data-format="pdf" class="on">PDF (print)</button>
-            <button data-format="png">PNG</button>
-            <button data-format="jpg">JPG</button>
+            <button data-format="jpg">JPG (image)</button>
+            <button data-format="png">PNG (image)</button>
           </div>
         </div>
         <div class="full">
@@ -996,28 +1280,69 @@
       </div>
       <div class="card-note" id="exSummary" style="margin-top:12px"></div>
       <div class="help-note">
-        <b>Printing tip:</b> open the PDF and print at <b>100% / Actual size</b> (turn off “Fit to page”). Each card is exactly ${fmt(p.card.width, 2)} × ${fmt(p.card.height, 2)} mm, on a ${fmt(p.page.width, 1)} × ${fmt(p.page.height, 1)} mm sheet.
+        <b>Printing tip:</b> print a PDF or image at <b>100% / Actual size</b> (turn off “Fit to page”). Each card is exactly ${fmt(p.card.width, 2)} × ${fmt(p.card.height, 2)} mm, on a ${fmt(p.page.width, 1)} × ${fmt(p.page.height, 1)} mm sheet. Choosing several JPG or PNG sheets saves them together in one ZIP. Your editable work is already kept automatically in this browser — a .mym file is never needed for printing.
       </div>`;
 
     const m = UI.modal({
-      title: 'Export print file',
-      subtitle: 'Full-resolution print output.',
+      title: 'Save & export',
+      subtitle: sheets.length > 1
+        ? `Choose any of your ${sheets.length} sheets to export as a print-ready PDF or image set.`
+        : 'Save a print-ready PDF or JPG. No project file is needed.',
       body,
-      footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="exGo">Export</button>`,
+      wide: true,
+      footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" id="exGo">Save PDF</button>`,
     });
     const $r = (id) => m.root.querySelector('#' + id);
     let format = 'pdf';
     let dpi = 300;
     let cutGuides = false;
     let scope = 'sheet';
+    let busy = false;
+
+    // Paint the same real page previews used in the filmstrip so the chosen
+    // sheets are recognisable by their artwork, not just by number.
+    sheets.forEach((sheet, i) => {
+      const row = $r('exSheets').querySelector(`[data-export-row="${i}"]`);
+      if (row) UI.paintSheetThumb(row.querySelector('canvas'), sheet);
+    });
 
     const summary = () => {
-      const wmm = scope === 'card' ? p.card.width : p.page.width;
-      const hmm = scope === 'card' ? p.card.height : p.page.height;
-      const w = Math.round((wmm / 25.4) * dpi);
-      const h = Math.round((hmm / 25.4) * dpi);
-      const what = scope === 'card' ? `card ${cur + 1} only` : `${p.cards.length} cards`;
-      $r('exSummary').innerHTML = `<b>${w} × ${h} px</b> · ${dpi} DPI · ${format === 'pdf' ? 'exact-size PDF' : format.toUpperCase()} · ${what}`;
+      const chosen = YM.Sheets.exportSelection(selected, sheets.length);
+      const btn = $r('exGo');
+      let label = 'Save PDF';
+      if (scope === 'card') {
+        const w = Math.round((p.card.width / 25.4) * dpi);
+        const h = Math.round((p.card.height / 25.4) * dpi);
+        const kind = format === 'pdf' ? 'exact-size PDF' : format === 'jpg' ? 'JPG image' : 'PNG image';
+        const from = sheets.length > 1 ? ` from Sheet ${active + 1}` : '';
+        $r('exSummary').innerHTML = `<b>${w} × ${h} px</b> · ${dpi} DPI · ${kind} · selected card ${cur + 1} only${from}`;
+        label = format === 'pdf' ? 'Save PDF' : `Save ${format.toUpperCase()}`;
+      } else if (!chosen.length) {
+        $r('exSummary').innerHTML = '<b>Choose at least one sheet above to export.</b>';
+        label = 'Choose sheets';
+      } else {
+        const n = chosen.length;
+        const names = chosen.map((i) => `Sheet ${i + 1}`).join(', ');
+        const first = sheets[chosen[0]];
+        const sameSize = chosen.every((i) => sheets[i].page.width === first.page.width && sheets[i].page.height === first.page.height);
+        const w = Math.round((first.page.width / 25.4) * dpi);
+        const h = Math.round((first.page.height / 25.4) * dpi);
+        const px = sameSize ? `${w} × ${h} px` : 'original page sizes';
+        if (format === 'pdf') {
+          $r('exSummary').innerHTML = `<b>${n}-page PDF</b> · ${dpi} DPI · ${px} per page · ${names}. One file, pages in project order.`;
+          label = n > 1 ? `Save ${n}-page PDF` : 'Save PDF';
+        } else if (n === 1) {
+          const kind = format === 'jpg' ? 'JPG' : 'PNG';
+          $r('exSummary').innerHTML = `<b>${w} × ${h} px</b> · ${dpi} DPI · ${kind} image · ${names}`;
+          label = `Save ${kind}`;
+        } else {
+          const kind = format === 'jpg' ? 'JPG' : 'PNG';
+          $r('exSummary').innerHTML = `<b>${n} ${kind} files in one ZIP</b> · ${dpi} DPI · ${px} · ${names}. Each image is named with its sheet number.`;
+          label = `Save ${n} ${kind}s (.zip)`;
+        }
+      }
+      btn.disabled = busy || (scope === 'sheet' && !chosen.length);
+      if (!busy) btn.textContent = label;
     };
     summary();
 
@@ -1026,6 +1351,31 @@
       if (!b) return;
       scope = b.dataset.scope;
       $$('#exScope button', m.root).forEach((x) => x.classList.toggle('on', x === b));
+      $r('exSheetsPanel').classList.toggle('hidden', scope === 'card');
+      summary();
+    });
+    $r('exSheets').addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-export-sheet]');
+      if (!cb) return;
+      const i = Number(cb.dataset.exportSheet);
+      if (cb.checked) selected.add(i); else selected.delete(i);
+      const row = cb.closest('.export-sheet-row');
+      if (row) row.classList.toggle('checked', cb.checked);
+      summary();
+    });
+    $r('exSheetsPanel').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ex-select]');
+      if (!b) return;
+      const action = b.dataset.exSelect;
+      if (action === 'all') sheets.forEach((_, i) => selected.add(i));
+      else if (action === 'none') selected.clear();
+      else if (action === 'active') { selected.clear(); selected.add(active); }
+      $$('#exSheets input[data-export-sheet]', m.root).forEach((cb) => {
+        const on = selected.has(Number(cb.dataset.exportSheet));
+        cb.checked = on;
+        const row = cb.closest('.export-sheet-row');
+        if (row) row.classList.toggle('checked', on);
+      });
       summary();
     });
     $r('exFormat').addEventListener('click', (e) => {
@@ -1049,27 +1399,46 @@
 
     $r('exGo').addEventListener('click', async () => {
       const btn = $r('exGo');
-      btn.disabled = true;
+      const chosen = YM.Sheets.exportSelection(selected, sheets.length);
+      if (scope === 'sheet' && !chosen.length) return;
+      busy = true;
+      summary();
       btn.textContent = 'Rendering…';
       try {
         await YM.App.flushAutosave();
         const opts = { cutGuides, cardIndex: scope === 'card' ? cur : null };
-        if (format === 'pdf') {
-          const res = await YM.Export.exportPDF(p, dpi, opts);
-          YM.toast(`PDF exported · ${(res.size / 1048576).toFixed(1)} MB`, 'good', 3200);
-        } else if (format === 'png') {
-          await YM.Export.exportPNG(p, dpi, opts);
-          YM.toast(scope === 'card' ? `Card ${cur + 1} exported` : 'PNG exported', 'good');
+        const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;
+        if (scope === 'card') {
+          if (format === 'pdf') {
+            const res = await YM.Export.exportPDF(p, dpi, opts);
+            YM.toast(`Saved card ${cur + 1} as PDF · ${mb(res.size)}`, 'good', 3200);
+          } else {
+            const ext = format === 'jpg' ? 'jpg' : 'png';
+            const blob = await YM.Export.renderImageBlob(p, dpi, ext, opts);
+            YM.download(`${YM.Export.fileBase(p, opts)} ${dpi}dpi.${ext}`, blob);
+            YM.toast(`Saved card ${cur + 1} as ${ext.toUpperCase()}`, 'good');
+          }
+        } else if (format === 'pdf') {
+          const projects = chosen.map((i) => sheets[i]);
+          const filename = `${YM.Export.collectionBase(sheets[active].name, chosen.map((i) => i + 1), sheets.length)} ${dpi}dpi.pdf`;
+          const res = await YM.Export.exportPDFPages(projects, dpi, { cutGuides, filename });
+          YM.toast(res.pages > 1 ? `Saved ${res.pages}-page PDF · ${mb(res.size)}` : `Saved PDF · ${mb(res.size)}`, 'good', 3200);
         } else {
-          await YM.Export.exportJPEG(p, dpi, opts);
-          YM.toast(scope === 'card' ? `Card ${cur + 1} exported` : 'JPG exported', 'good');
+          const entries = chosen.map((i) => ({ project: sheets[i], number: i + 1 }));
+          const res = await YM.Export.exportImageSet(entries, dpi, format, {
+            cutGuides,
+            totalSheets: sheets.length,
+            docName: sheets[active].name,
+          });
+          const kind = format === 'jpg' ? 'JPG' : 'PNG';
+          YM.toast(res.files > 1 ? `Saved ${res.files} ${kind}s in one ZIP · ${mb(res.size)}` : `Saved Sheet ${entries[0].number} as ${kind}`, 'good', 3200);
         }
         m.close();
       } catch (err) {
         console.error(err);
-        YM.toast('Export failed: ' + (err && err.message ? err.message : 'unknown error'), 'err', 4200);
-        btn.disabled = false;
-        btn.textContent = 'Export';
+        YM.toast('Save failed: ' + (err && err.message ? err.message : 'unknown error'), 'err', 4200);
+        busy = false;
+        summary();
       }
     });
   };
@@ -1097,7 +1466,10 @@
         <div class="sc"><span>Undo / redo</span><span><span class="kbd">Ctrl Z</span> <span class="kbd">Ctrl Y</span></span></div>
         <div class="sc"><span>Duplicate layer</span><span class="kbd">Ctrl D</span></div>
         <div class="sc"><span>Paste image</span><span class="kbd">Ctrl V</span></div>
-        <div class="sc"><span>Save project</span><span class="kbd">Ctrl S</span></div>
+        <div class="sc"><span>Save print file (PDF/JPG)</span><span class="kbd">Ctrl S</span></div>
+        <div class="sc"><span>Backup editable project (.mym)</span><span class="kbd">Ctrl Shift S</span></div>
+        <div class="sc"><span>Add a blank sheet</span><span>+ Add sheet below</span></div>
+        <div class="sc"><span>Move through sheets in the strip</span><span class="kbd">← →</span></div>
         <div class="sc"><span>Fit sheet</span><span class="kbd">Ctrl 0</span></div>
         <div class="sc"><span>Toggle card outlines</span><span class="kbd">G</span></div>
         <div class="sc"><span>Toggle card numbers</span><span class="kbd">N</span></div>
@@ -1107,10 +1479,13 @@
         <div class="sc"><span>Finish text / crop</span><span class="kbd">Esc</span></div>
       </div>
       <div class="help-note">
+        <b>Multiple sheets.</b> Press <b>+ Add sheet</b> below the canvas to add a blank page with the same paper, card size and grid as the current sheet. The new sheet becomes active. Use the numbered filmstrip to switch pages; scroll the wheel over the strip or drag its slider to slide through a long project. Deleting a designed sheet asks first. Every sheet autosaves and is included in <b>Backup</b>. In <b>Save &amp; export</b>, tick just the sheets you want — PDF makes one multi-page print file, while several JPG/PNG sheets arrive together in a ZIP.
+      </div>
+      <div class="help-note">
         <b>Cards are isolated.</b> Every card clips its own layers, so a big image or text box can be dragged past the card edge without touching the card next to it. The black outlines are guides only and never appear in exported files.
       </div>
       <div class="help-note">
-        <b>Fast workflow.</b> Drop one or many images on the sheet — the first fills the card you dropped on, the rest go to the next empty cards, one per card. <span class="kbd">Ctrl</span>+<span class="kbd">V</span> pastes into the selected card. “Copy to next empty” duplicates a finished design so you can swap just the picture.
+        <b>Fast workflow.</b> Drop one or many images on the sheet — the first fills the card you dropped on, the rest go to the next empty cards, one per card. <span class="kbd">Ctrl</span>+<span class="kbd">V</span> pastes into the selected card. <b>Duplicate card</b> (also in the right-click menu) copies the whole card exactly as it is, then selects the copy so you can make its back. It uses the nearest empty space, or a specific destination: <span class="kbd">Ctrl</span>-click that empty card and the finished card, then right-click the finished card → <b>Duplicate card</b>.
       </div>
       <div class="help-note">
         <b>Layer order.</b> Use the layer list arrows or the back / forward buttons in Position &amp; size, just like Photoshop. Double-click any text to edit it directly on the card.
