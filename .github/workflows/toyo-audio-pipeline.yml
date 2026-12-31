@@ -165,12 +165,13 @@ jobs:
           xvfb-run -a python -m compute.toyo_pipeline generate \
             --plan work/plan.json --out work/generated --run-id "${{ github.run_id }}" \
             --timeout-seconds 180 --warmup-seconds 30
-      - name: Upload actual recovered pixels and generation provenance
+      - name: Upload actual recovered pixels or fail-closed diagnostic
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: toyo-perchance-sources-${{ github.run_id }}
           path: work/generated/
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
   pixelate:
