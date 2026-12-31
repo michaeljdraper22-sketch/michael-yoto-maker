@@ -127,8 +127,7 @@ jobs:
           path: work
       - name: Ground each track in its words and public references
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TOYO_LLM_MODEL: openai/gpt-4o-mini
+          TOYO_LLM_MODEL: openai
         run: |
           python -m compute.toyo_pipeline research --input work/transcripts.json --out work/plan.json --refs-limit 4
       - name: Upload grounded plans and citations

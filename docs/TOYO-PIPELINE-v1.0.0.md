@@ -18,10 +18,11 @@ All four run on GitHub-hosted Ubuntu runners for one manual `workflow_dispatch`.
    `audio_url` or a `tracks_json` list; downloads each authorized/public-domain input inside
    the job; transcribes on CPU (`base.en`, int8 by default); records timestamped segments and
    source hash; deletes raw audio before uploading `toyo-transcripts-<run_id>`.
-2. **`research`** — downloads only that transcript artifact. A GitHub Models request
-   (`openai/gpt-4o-mini`, authenticated by the job's short-lived `GITHUB_TOKEN` with
-   `models: read`) analyses each track's words, themes and concrete visual moments and proposes
-   search queries. Wikipedia and DuckDuckGo are queried for public reference snippets; every
+2. **`research`** — downloads only that transcript artifact. A keyless public text-model
+   request (`https://text.pollinations.ai/openai`, model alias `openai`; retry/back-off respects
+   its anonymous 45-second rate limit; `TOYO_LLM_URL`, `TOYO_LLM_MODEL`, `TOYO_LLM_API_KEY`
+   can override with another OpenAI-compatible provider) analyses each track's words, themes
+   and concrete visual moments and proposes search queries. Wikipedia and DuckDuckGo are queried for public reference snippets; every
    source URL/title/snippet is saved. A second grounded request writes one per-track
    `imageIdea` and a concise flat-vector icon `prompt`. Search/transcript content is marked
    untrusted and never executed. Output: `toyo-research-plan-<run_id>`.

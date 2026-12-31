@@ -162,19 +162,37 @@ def excerpt(text: str, max_chars: int = 26000) -> str:
 
 
 def llm_messages(messages: list[dict], temperature: float = 0.2) -> str:
-    endpoint = os.environ.get("TOYO_LLM_URL", "https://models.github.ai/inference/chat/completions")
-    model = os.environ.get("TOYO_LLM_MODEL", "openai/gpt-4o-mini")
-    token = os.environ.get("TOYO_LLM_API_KEY") or os.environ.get("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError("No model credential: set GITHUB_TOKEN (models:read) or secret TOYO_LLM_API_KEY")
-    r = requests.post(endpoint, timeout=180, headers={
-        "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
-        "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28",
-    }, json={"model": model, "messages": messages, "temperature": temperature, "response_format": {"type": "json_object"}})
-    if not r.ok:
-        raise RuntimeError(f"Model request failed HTTP {r.status_code}: {r.text[:500]}")
-    data = r.json()
-    return str(data["choices"][0]["message"]["content"])
+    # Keyless Pollinations text endpoint is the default so the public workflow needs no
+    # stored model secret. Point TOYO_LLM_URL at any OpenAI-compatible provider to override.
+    endpoint = os.environ.get("TOYO_LLM_URL", "https://text.pollinations.ai/openai")
+    model = os.environ.get("TOYO_LLM_MODEL", "openai")
+    token = os.environ.get("TOYO_LLM_API_KEY", "")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    payload = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": 1400}
+    last = ""
+    for attempt in range(1, 8):
+        try:
+            r = requests.post(endpoint, timeout=150, headers=headers, json=payload)
+            if r.ok and r.text.strip():
+                data = r.json()
+                content = str(data["choices"][0]["message"]["content"])
+                if content.strip():
+                    return content
+                last = "empty message content"
+            else:
+                last = f"HTTP {r.status_code} {r.text[:260]}"
+        except Exception as exc:
+            last = f"{type(exc).__name__}: {str(exc)[:200]}"
+        # Pollinations' anonymous tier allows one reply per 45 seconds per network.
+        delay = min(55, 44 + attempt)
+        match = re.search(r"Retry after\s+(\d+)s", last, re.I)
+        if match:
+            delay = min(60, int(match.group(1)) + 3)
+        log(f"Text model attempt {attempt} unavailable ({last[:130]}); waiting {delay}s")
+        time.sleep(delay)
+    raise RuntimeError(f"Text model did not return usable content after retries: {last[:300]}")
 
 
 def parse_json(content: str) -> dict:
