@@ -85,8 +85,23 @@ normal Chrome window on the residential connection did render the real Perchance
   once during the first run, losing the results view. On reopening, the first prompt had
   persisted. The page console reported ONNX Runtime provider warnings and Chrome's GPU
   process reported a recent crash. Right-clicking the result region offered only frame
-  actions (view frame source etc.), not Save image as, so no result pixels were retrievable.
+  actions, not Save image as.
 
-No usable Perchance image was obtained in this environment; the generator accepted the
-curious-george prompt but could not deliver visible output here. No Perchance account was
-needed/created and no GHA was built. The verified seven local icons remain the deliverable.
+### Recovery
+
+The output was not actually empty. Chrome's accessibility tree and the embedded Perchance
+frame's DevTools console showed that each result was a populated `data:image/jpeg;base64,…`
+image with distinct seeds. The dark appearance was only the parent page's preview presentation
+in this environment. From the iframe console, the first base64 image was downloaded through a
+Blob/data link. Chrome saved it to the user's Desktop as `perchance-cg-0.png`; its bytes are
+actually JPEG. It was copied without re-encoding to
+`deliverables/perchance-curious-george-trial/curious-george-chapter01-perchance.jpg`
+(768×768 RGB, 120,110 bytes, SHA-256
+`8087353e0d68026f3e7bd5c7f952c413310c8b411908c096bea1feda320e3073`).
+
+The recovered image shows a tawny-brown monkey centered in a very large golden straw hat,
+holding a red balloon on a string against a turquoise background, with rounded corners and a
+bright flat-vector/comic look. It is chapter one's Curious George trial source. The style is
+more detailed/comic-book than a literal 16px icon, so it still needs the TOYO pixel ladder and
+small-size legibility review before use as a final icon. The generator is workable in normal
+Chrome with DevTools recovery; no Perchance account was needed/created and no GHA was built.
