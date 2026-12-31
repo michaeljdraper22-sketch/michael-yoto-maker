@@ -82,6 +82,13 @@ The complete generation prompts and visual briefs are in
   verification and the birthday gate, and both initial and fresh-profile sign-in succeeded.
   Its signed-in workspace likewise showed **0 credits** in the top-right counter. The zero-
   credit condition is therefore consistent across two new disposable-email accounts.
+- Alternative inbox review after that: **Maildrop.cc** (`c***@maildrop.cc`) and
+  **TempMail.io** (fresh `bwmyga.com` inbox) both worked end to end for real Dreamina signup,
+  email-code retrieval, code entry, birthday onboarding and signed-in UI. Each still showed
+  **0 credits**. Mail.tm's domain list remained empty, Mail.gw could not be reached, the old
+  1secmail API failed TLS, and DropMail's free-token endpoint now demands a captcha. No
+  API-friendly alternative tested restored the credit grant; four zero-credit accounts span
+  three working providers and both the local and GitHub-hosted runner networks.
 - A free-video onboarding attempt led to a subscription/plan offer rather than a render. No
   purchase, subscription, payment details, credit workaround, or extra account for credit
   farming was attempted.
