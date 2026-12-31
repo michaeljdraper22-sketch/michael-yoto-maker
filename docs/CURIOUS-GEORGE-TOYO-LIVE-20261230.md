@@ -43,6 +43,14 @@ plan, prompt, transcription, raw model output, icon, manifest, or report.
    DropMail's current free-token endpoint requires a captcha. The zero-credit result is not an
    email-domain problem among the API-friendly inboxes; no tested alternative recovered the
    Dreamina free grant.
+   Finally, the owner independently tried a manual 10minutemail signup and also received no
+   credits. Read-only inspection of all four saved Dreamina sessions showed the same assigned
+   region on every account: `store-country-code=us`, `store-idc=useast5`,
+   `store-country-code-src=uid`. Thus the server-side account region is US and is not the
+   difference in this run. The live behavior now matches Dreamina's current “eligible unpaid
+   accounts” wording: signup works, but the welcome/daily grant is not automatic for these
+   newly created accounts. No VPN/region change, credit promotion abuse, or payment attempt was
+   made.
 5. **Illustration fallback.** Because Dreamina would not render on the zero-credit account,
    the already-installed local **MiniMax-H3-Image** worker generated new source art for the
    seven freshly written briefs. Each chapter got two raw candidates. Chapter 05's first pair
