@@ -102,6 +102,8 @@ def download(url: str, dest: Path, maximum: int = 1024 * 1024 * 1024) -> None:
 
 def cmd_transcribe(args: argparse.Namespace) -> int:
     from faster_whisper import WhisperModel
+    import wave
+    import numpy as np
 
     work = Path(args.work)
     (work / "audio").mkdir(parents=True, exist_ok=True)
@@ -112,9 +114,16 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
         raw = work / "audio" / (track["id"] + ".source")
         download(track["url"], raw)
         wav = work / "audio" / (track["id"] + ".wav")
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(raw), "-vn", "-ac", "1", "-ar", "16000", str(wav)],
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(raw), "-vn", "-ac", "1", "-ar", "16000", "-acodec", "pcm_s16le", str(wav)],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        segments, info = model.transcribe(str(wav), language=args.language or None, beam_size=5, vad_filter=True)
+        # Decode ourselves: some faster-whisper/PyAV version pairs pass an unsupported
+        # metadata_errors kwarg to av.open when given a path. A 16-kHz float32 mono array
+        # is the other documented input and avoids that dependency mismatch.
+        with wave.open(str(wav), "rb") as wav_in:
+            if wav_in.getframerate() != 16000 or wav_in.getnchannels() != 1 or wav_in.getsampwidth() != 2:
+                raise RuntimeError("ffmpeg did not produce 16 kHz mono PCM16 WAV")
+            samples = np.frombuffer(wav_in.readframes(wav_in.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        segments, info = model.transcribe(samples, language=args.language or None, beam_size=5, vad_filter=True)
         clean = []
         for s in segments:
             text = " ".join(str(s.text).strip().split())
