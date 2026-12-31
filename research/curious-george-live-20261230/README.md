@@ -77,6 +77,11 @@ The complete generation prompts and visual briefs are in
 - The new account showed **0 credits**. Real Dreamina attempts with the chapter-01 prompt on
   the default AI Image generator and on the `Create your first image` task both returned
   **“Not enough credits … Buy credits or choose another one.”**
+- At the owner's request the account flow was run again with a different fresh disposable
+  address (`f***@guerrillamailblock.com`). The second account also completed email
+  verification and the birthday gate, and both initial and fresh-profile sign-in succeeded.
+  Its signed-in workspace likewise showed **0 credits** in the top-right counter. The zero-
+  credit condition is therefore consistent across two new disposable-email accounts.
 - A free-video onboarding attempt led to a subscription/plan offer rather than a render. No
   purchase, subscription, payment details, credit workaround, or extra account for credit
   farming was attempted.

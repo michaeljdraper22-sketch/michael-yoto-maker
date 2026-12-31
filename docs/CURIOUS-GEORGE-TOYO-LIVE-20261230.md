@@ -30,6 +30,10 @@ plan, prompt, transcription, raw model output, icon, manifest, or report.
    prompt on the default generator and on the new-account first-image task both returned an
    insufficient-credits message; the free-video shortcut led to a paid-plan offer. No
    purchase/subscription or credit workaround was attempted.
+   After the owner asked to retry with another email, the same live flow successfully created
+   and twice signed in a **second** new disposable-email account (`f***@guerrillamailblock.com`).
+   Its workspace also showed **0 credits**. The blocker is therefore account/region eligibility,
+   not a single unlucky address.
 5. **Illustration fallback.** Because Dreamina would not render on the zero-credit account,
    the already-installed local **MiniMax-H3-Image** worker generated new source art for the
    seven freshly written briefs. Each chapter got two raw candidates. Chapter 05's first pair
