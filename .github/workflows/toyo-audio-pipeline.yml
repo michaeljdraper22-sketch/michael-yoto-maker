@@ -25,6 +25,11 @@ on:
         required: false
         default: ""
         type: string
+      tracks_b64:
+        description: "Preferred for CLI dispatch: base64 of the UTF-8 JSON track list (preserves quotes)"
+        required: false
+        default: ""
+        type: string
       language:
         description: "Whisper language code, or auto"
         required: false
@@ -85,12 +90,13 @@ jobs:
           TOYO_AUTHOR: ${{ inputs.author }}
           TOYO_AUDIO_URL: ${{ inputs.audio_url }}
           TOYO_TRACKS_JSON: ${{ inputs.tracks_json }}
+          TOYO_TRACKS_B64: ${{ inputs.tracks_b64 }}
           TOYO_LANGUAGE: ${{ inputs.language }}
           TOYO_MODEL: ${{ inputs.whisper_model }}
         run: |
           python -m compute.toyo_pipeline transcribe \
             --title "$TOYO_TITLE" --author "$TOYO_AUTHOR" --audio-url "$TOYO_AUDIO_URL" \
-            --tracks-json "$TOYO_TRACKS_JSON" --language "$TOYO_LANGUAGE" --model "$TOYO_MODEL" \
+            --tracks-json "$TOYO_TRACKS_JSON" --tracks-b64 "$TOYO_TRACKS_B64" --language "$TOYO_LANGUAGE" --model "$TOYO_MODEL" \
             --work work/audio-ingest --out work/transcripts.json
       - name: Upload transcript evidence (no raw audio)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

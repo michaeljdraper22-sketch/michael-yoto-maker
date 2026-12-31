@@ -55,6 +55,12 @@ def slug(value: str) -> str:
 
 def _tracks(args: argparse.Namespace) -> list[dict]:
     raw = (getattr(args, "tracks_json", "") or "").strip()
+    encoded = (getattr(args, "tracks_b64", "") or "").strip()
+    if encoded:
+        try:
+            raw = base64.b64decode(encoded).decode("utf-8").strip()
+        except Exception as exc:
+            raise ValueError("tracks_b64 is not valid base64-encoded UTF-8 JSON") from exc
     if raw:
         data = json.loads(raw)
         if not isinstance(data, list):
@@ -447,7 +453,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("transcribe")
     t.add_argument("--title", required=True); t.add_argument("--author", default=""); t.add_argument("--audio-url", default="")
-    t.add_argument("--tracks-json", default=""); t.add_argument("--work", default="work/audio")
+    t.add_argument("--tracks-json", default=""); t.add_argument("--tracks-b64", default=""); t.add_argument("--work", default="work/audio")
     t.add_argument("--out", default="work/transcripts.json"); t.add_argument("--language", default="en")
     t.add_argument("--model", default="base.en"); t.add_argument("--cpu-threads", type=int, default=4)
     t.add_argument("--max-tracks", type=int, default=8); t.set_defaults(func=cmd_transcribe)
