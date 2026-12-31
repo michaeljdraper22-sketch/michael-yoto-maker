@@ -24,3 +24,16 @@ path in this environment without a human clearing an anti-bot check. Recraft and
 others are viable only through a normal human-controlled browser session, which the owner
 declined for this trial. No GHA was built because the required prerequisite (one working
 account with usable generation allowance) was not met.
+
+## Retry after the owner disabled the VPN
+
+The owner then disabled the VPN and asked for another try. The machine's public network was
+confirmed as a residential Charter connection in North Carolina (no VPN client process
+running). A fresh visible Chrome profile from Playwright opened Recraft's signup on that
+network with a new disposable address. This time the Turnstile widget displayed the ordinary
+**“Verify you are human”** checkbox instead of failing immediately. One normal window-directed
+click on that checkbox then produced **“Verification failed — Troubleshoot.”** The trial was
+stopped. No fingerprint spoofing, automation-flag hiding, CAPTCHA-solving service, relay,
+script injection, repeated challenge grinding, or other verification bypass was attempted.
+Thus removing the VPN changed the challenge presentation but did not yield a verified account
+in the automated Chrome window.
