@@ -26,12 +26,13 @@ All four run on GitHub-hosted Ubuntu runners for one manual `workflow_dispatch`.
    source URL/title/snippet is saved. A second grounded request writes one per-track
    `imageIdea` and a concise flat-vector icon `prompt`. Search/transcript content is marked
    untrusted and never executed. Output: `toyo-research-plan-<run_id>`.
-3. **`generate`** — downloads only the plan. Uses the official
-   `https://perchance.org/perchance-ai-api` iframe + `postMessage` image API through an ordinary
-   Playwright browser under `xvfb-run`, with **no fingerprint spoofing, stealth plugin or
-   verification bypass**. It appends the same **Flat Style Icon** art-direction suffix used
-   for the successful Curious George trial, asks for **768×768 Square**, guidance 7, one result
-   per track, and recovers the actual JPEG/PNG pixels. Output artifact:
+3. **`generate`** — downloads only the plan. Opens the public
+   `https://perchance.org/ai-text-to-image-generator` site through an ordinary Playwright
+   Chromium browser under `xvfb-run`, with **no fingerprint spoofing, stealth plugin or
+   verification bypass**. It fills the researched prompt, selects the same **Flat Style Icon**
+   and **Square** controls used for the successful Curious George trial, clicks generate, and
+   recovers the actual `data:image/jpeg;base64,...` pixels from Perchance's image frame.
+   Output artifact:
    `toyo-perchance-sources-<run_id>` including source hashes and generation metadata.
 4. **`pixelate`** — downloads plan + actual recovered pixels. Reuses the deterministic local
    `compute.pixel_batch` Icon Lab ladder (Soft/Balanced/Crisp/Crisp+ × Classic/Vivid, 16
@@ -74,9 +75,10 @@ release; release publishing of this software was a separate maintainer action.
 ### External-service boundary
 
 Perchance is a third-party free service protected in front by Cloudflare. The official Image
-API is the intended no-key programmatic route, but an unattended GitHub runner may receive a
-Turnstile challenge. The pipeline **fails closed** with that clear message and never bypasses
-the checkpoint. If admitted, it proceeds normally; if not, Perchance generation requires a
+website and keyless official API are both protected by Cloudflare; an unattended GitHub runner
+may receive a Turnstile challenge or an empty/delayed response. The pipeline **fails closed**
+with a screenshot/diagnostic and never bypasses the checkpoint. If admitted, it proceeds
+normally; if not, Perchance generation requires a
 normal manually verified browser session or an authorized gateway outside this public
 workflow. The other stages are independent and produce inspectable artifacts. No claim of
 successful live GHA Perchance generation is made unless the run is green end to end; see the

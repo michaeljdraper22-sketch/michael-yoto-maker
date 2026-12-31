@@ -288,7 +288,7 @@ def cmd_research(args: argparse.Namespace) -> int:
             "id": track["id"], "number": i + 1, "title": track["title"], "summary": understanding.get("summary", ""),
             "themes": understanding.get("themes", []), "visualMoments": understanding.get("visualMoments", []),
             "references": refs, "imageIdea": image_idea, "promptBase": prompt[:1600],
-            "prompt": (prompt + STYLE_SUFFIX)[:2600],
+            "prompt": prompt[:1600], "promptWithApiStyleSuffix": (prompt + STYLE_SUFFIX)[:2600],
             "perchance": {"artStyle": "Flat Style Icon", "shape": "Square", "resolution": "768x768", "guidanceScale": 7, "count": 1},
             "transcriptStats": {"segments": len(track.get("segments", [])), "characters": len(track.get("transcript", "")), "durationSeconds": track.get("durationSeconds", 0)},
         })
@@ -408,6 +408,128 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_generate_site(args: argparse.Namespace) -> int:
+    """Drive the public Perchance generator UI in an ordinary browser.
+
+    This uses the exact site controls selected in the successful Curious George trial:
+    Flat Style Icon + Square. No browser fingerprint or bot-check bypass is used.
+    """
+    from playwright.sync_api import sync_playwright
+    from urllib.parse import unquote
+
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    url = "https://perchance.org/ai-text-to-image-generator"
+    rows = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=bool(args.headless), args=["--disable-dev-shm-usage", "--no-sandbox"])
+        context = browser.new_context(locale="en-US", viewport={"width": 1280, "height": 1100})
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        for i, track in enumerate(plan["tracks"]):
+            log(f"Opening Perchance generator for {track['id']} {track['title']}")
+            page.goto(url, wait_until="domcontentloaded", timeout=90000)
+            ready = False
+            for _ in range(45):
+                text = ""
+                try:
+                    text = " ".join(page.locator("body").inner_text(timeout=3000).split())
+                except Exception:
+                    pass
+                if "AI Image Generator" in text and page.locator("textarea").count() > 0:
+                    ready = True
+                    break
+                time.sleep(2)
+            if not ready:
+                try:
+                    page.screenshot(path=str(out / "perchance-debug.png"))
+                    (out / "perchance-debug.txt").write_text(page.title() + "\n" + page.content()[:200000], encoding="utf-8")
+                except Exception:
+                    pass
+                browser.close()
+                raise RuntimeError("Perchance generator UI did not render in the ordinary GitHub runner browser; external verification gate or service failure.")
+            prompt = str(track.get("prompt") or track.get("promptBase") or "")
+            if not prompt:
+                raise RuntimeError("missing prompt for " + track["id"])
+            page.locator("textarea").first.fill(prompt)
+            # The website's exact selected art direction. Its own selection adds the canonical
+            # flat-style prompt suffix, so we do not duplicate our API fallback suffix here.
+            selects = page.locator("select")
+            try:
+                selects.first.select_option(label="Flat Style Icon")
+            except Exception:
+                opts = selects.first.locator("option").all_inner_texts() if selects.count() else []
+                browser.close()
+                raise RuntimeError("Perchance Flat Style Icon option unavailable; first select options: " + str(opts[:12]))
+            # After first render the site exposes Shape and How many? controls. Keep Square,
+            # request two results when the count can be changed (one is enough for the test).
+            if selects.count() >= 3:
+                try:
+                    selects.nth(2).select_option(label="2")
+                except Exception:
+                    pass
+            log(f"Generating {track['id']} with Flat Style Icon / Square")
+            try:
+                page.locator("#generateButtonEl").click(timeout=10000)
+            except Exception:
+                page.get_by_role("button", name=re.compile("generate", re.I)).first.click()
+            deadline = time.monotonic() + args.timeout_seconds
+            found = None
+            while time.monotonic() < deadline:
+                for frame in page.frames:
+                    if "image-generation.perchance.org" not in frame.url:
+                        continue
+                    try:
+                        im = frame.locator("img#resultImgEl")
+                        for j in range(min(8, im.count())):
+                            src = im.nth(j).get_attribute("src", timeout=1000)
+                            if src and (src.startswith("data:image/") or src.startswith("https://")):
+                                found = (frame, src, im.nth(j).get_attribute("alt") or "")
+                                break
+                    except Exception:
+                        pass
+                    if found:
+                        break
+                if found:
+                    break
+                time.sleep(2)
+            if not found:
+                try:
+                    page.screenshot(path=str(out / "perchance-debug.png"))
+                    (out / "perchance-debug.txt").write_text(page.title() + "\n" + page.content()[:200000], encoding="utf-8")
+                except Exception:
+                    pass
+                browser.close()
+                raise TimeoutError(f"Perchance delivered no visible image for {track['id']} within {args.timeout_seconds}s")
+            _, src, alt = found
+            if src.startswith("data:image/"):
+                raw = base64.b64decode(src.split(",", 1)[1])
+            else:
+                rr = requests.get(src, timeout=90); rr.raise_for_status(); raw = rr.content
+            original = out / (track["id"] + ".source-image")
+            original.write_bytes(raw)
+            with Image.open(io.BytesIO(raw)) as probe:
+                probe.load()
+                if min(probe.size) < 256:
+                    raise RuntimeError("Perchance returned an unexpectedly small image")
+                normalized = probe.convert("RGB")
+                normalized.save(out / (track["id"] + ".png"), "PNG")
+                size = normalized.size
+            actual_prompt = unquote(alt) if alt else prompt
+            rows.append({"id": track["id"], "number": i + 1, "title": track["title"], "file": track["id"] + ".png",
+                         "sourceSha256": sha(original), "normalizedSha256": sha(out / (track["id"] + ".png")),
+                         "bytes": (out / (track["id"] + ".png")).stat().st_size, "width": size[0], "height": size[1],
+                         "seed": None, "generator": "Perchance AI Image Generator website UI, ordinary Chromium on GHA",
+                         "artStyle": "Flat Style Icon", "shape": "Square", "prompt": actual_prompt})
+            log(f"Recovered actual pixels for {track['id']}: {size[0]}x{size[1]}, {len(raw)} source bytes")
+        browser.close()
+    dump(out / "generated.json", {"schema": SCHEMA, "stage": "generated", "createdAt": datetime.now(timezone.utc).isoformat(),
+                                  "title": plan.get("title"), "author": plan.get("author") or "", "tracks": rows})
+    log(f"WROTE {out / 'generated.json'}")
+    return 0
+
+
 def cmd_pixelate(args: argparse.Namespace) -> int:
     from . import pixel_batch
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
@@ -490,7 +612,7 @@ def main(argv=None) -> int:
     g = sub.add_parser("generate")
     g.add_argument("--plan", required=True); g.add_argument("--out", required=True); g.add_argument("--run-id", default=str(int(time.time())))
     g.add_argument("--headless", action="store_true"); g.add_argument("--timeout-seconds", type=int, default=240)
-    g.add_argument("--warmup-seconds", type=int, default=45); g.set_defaults(func=cmd_generate)
+    g.add_argument("--warmup-seconds", type=int, default=45); g.set_defaults(func=cmd_generate_site)
     x = sub.add_parser("pixelate")
     x.add_argument("--plan", required=True); x.add_argument("--generated", required=True); x.add_argument("--work", required=True)
     x.add_argument("--out", required=True); x.add_argument("--zip", required=True); x.add_argument("--batch-id", default="toyo-audio-icons")

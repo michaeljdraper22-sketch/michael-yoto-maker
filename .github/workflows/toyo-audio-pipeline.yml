@@ -160,7 +160,7 @@ jobs:
         with:
           name: toyo-research-plan-${{ github.run_id }}
           path: work
-      - name: Request each prompt through Perchance's official Image API iframe
+      - name: Drive Perchance's ordinary Flat Style Icon / Square web generator
         run: |
           xvfb-run -a python -m compute.toyo_pipeline generate \
             --plan work/plan.json --out work/generated --run-id "${{ github.run_id }}" \
