@@ -37,3 +37,30 @@ stopped. No fingerprint spoofing, automation-flag hiding, CAPTCHA-solving servic
 script injection, repeated challenge grinding, or other verification bypass was attempted.
 Thus removing the VPN changed the challenge presentation but did not yield a verified account
 in the automated Chrome window.
+
+## Visible-browser retries for the other suggested sites (non-VPN)
+
+After the owner asked to try every other listed site, each remaining provider was revisited on
+the same non-VPN residential connection rather than relying on the earlier headless-only
+screenshots:
+
+- **Krea:** a fresh visible Playwright Chrome window opened signup, accepted the fresh address
+  in the email field, and on Continue returned **“We couldn't verify this browser. Refresh the
+  page and try again, or contact support@krea.ai.”** No code was sent and no account was made.
+- **Playground AI:** a fresh visible window reached the email modal on the residential IP and
+  displayed **Cloudflare Turnstile “Verify you are human.”** A window-directed click did not
+  toggle the checkbox; Continue remained disabled. A real system-pointer click was requested
+  but approval timed out, so no system input was sent. No account was made.
+- **Leonardo.Ai:** the residential IP got past the earlier Vercel checkpoint and rendered the
+  real signup page. After Continue with Email and an address, both headless and visible windows
+  displayed **“Warning: Please verify you are a human and submit”** plus a Cloudflare Turnstile
+  checkbox. A window-directed click did not toggle it. No code was requested and no account
+  was made.
+- **NightCafe:** repeated headless visit on the residential IP still stuck on Cloudflare
+  **“Performing security verification.”** No form rendered.
+- **Adobe Firefly:** repeated headless visit loaded only the marketing title/body; no usable
+  sign-in controls were rendered. No account attempt was possible.
+
+Explicit anti-bot bypass, relay, stealth/fingerprint spoofing, or external CAPTCHA-solving
+services were not used. Across all six suggested providers, no account was created and no
+generation allowance was reached. The prerequisite for building a GHA remains unmet.
