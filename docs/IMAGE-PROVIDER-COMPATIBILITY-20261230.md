@@ -105,3 +105,21 @@ bright flat-vector/comic look. It is chapter one's Curious George trial source. 
 more detailed/comic-book than a literal 16px icon, so it still needs the TOYO pixel ladder and
 small-size legibility review before use as a final icon. The generator is workable in normal
 Chrome with DevTools recovery; no Perchance account was needed/created and no GHA was built.
+
+## Full seven-chapter icon test — passed
+
+On follow-up the owner requested a full test with Perchance as generator, for every chapter
+and through to pixel icons. Chapters 1–4 were generated/recovered through normal Chrome as
+above. Microsoft Edge on the residential connection passed Perchance's usual verification and
+then rendered completed sources visibly; chapters 5–7 were generated there with Flat Style
+Icon / Square. Base64 image data was copied from the image-generation iframe for 5–6 and
+Edge's image Copy action yielded chapter 7 as a 768×768 RGBA PNG. No bot-check bypass was used.
+
+The seven recovered 768×768 sources are in the trial deliverable
+`deliverables/curious-george-perchance-20261230/sources-selected/`. They were fed through the
+existing deterministic `compute.pixel_batch` ladder (Soft/Balanced/Crisp/Crisp+ × Classic/
+Vivid, 16 colours, 16×16 RGBA), producing **56 candidates**. After nearest-neighbor and true
+16px review, one winner per chapter was exported with hashes and a review sheet. Seven of seven
+chapters have final 16×16 RGBA icons; source-art character deviations (stocky first monkey,
+visible tails on chapters 3/4/6, simplified props) are recorded honestly in the release report.
+No Yoto card was changed and no GHA was built. ZIP: `D:\Coding\curious-george-perchance-20261230.zip`.
