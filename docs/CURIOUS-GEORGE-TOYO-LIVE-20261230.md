@@ -38,7 +38,8 @@ plan, prompt, transcription, raw model output, icon, manifest, or report.
    account `c***@maildrop.cc`) and **TempMail.io** (fresh app-API inbox on `bwmyga.com`) both
    accepted real Dreamina signup, delivered the code, passed verification/birthday onboarding,
    and reached the signed-in workspace. Both also showed **0 credits**. Thus four working
-   providers/accounts across local and hosted-runner networks all produced zero-credit accounts.
+   accounts across three working providers and both local and hosted-runner networks all
+   produced zero-credit accounts.
    Mail.tm still returned no domains, Mail.gw was unreachable, 1secmail failed TLS, and
    DropMail's current free-token endpoint requires a captcha. The zero-credit result is not an
    email-domain problem among the API-friendly inboxes; no tested alternative recovered the
@@ -51,6 +52,12 @@ plan, prompt, transcription, raw model output, icon, manifest, or report.
    accounts” wording: signup works, but the welcome/daily grant is not automatic for these
    newly created accounts. No VPN/region change, credit promotion abuse, or payment attempt was
    made.
+   On the owner's final explicit request, one more complete fresh-account run was performed
+   (`y***@guerrillamailblock.com`): account creation, verification, birthday onboarding and
+   both fresh-profile sign-ins all succeeded, the assigned region was again US, and the home
+   header still showed **0 credits**. No generation prompt was submitted on this final account;
+   the prior real-prompt insufficient-credit evidence already established that zero balance
+   blocks generation.
 5. **Illustration fallback.** Because Dreamina would not render on the zero-credit account,
    the already-installed local **MiniMax-H3-Image** worker generated new source art for the
    seven freshly written briefs. Each chapter got two raw candidates. Chapter 05's first pair

@@ -87,8 +87,12 @@ The complete generation prompts and visual briefs are in
   email-code retrieval, code entry, birthday onboarding and signed-in UI. Each still showed
   **0 credits**. Mail.tm's domain list remained empty, Mail.gw could not be reached, the old
   1secmail API failed TLS, and DropMail's free-token endpoint now demands a captcha. No
-  API-friendly alternative tested restored the credit grant; four zero-credit accounts span
-  three working providers and both the local and GitHub-hosted runner networks.
+  API-friendly alternative tested restored the credit grant; three working providers and both
+  the local and GitHub-hosted runner networks produced zero-credit accounts.
+- A final fresh Guerrilla Mail signup (`y***@guerrillamailblock.com`) again completed
+  verification, birthday onboarding and two signed-in passes, was assigned US region cookies,
+  and still showed **0 credits** in the signed-in home header. No payment/credit bypass was
+  used.
 - A free-video onboarding attempt led to a subscription/plan offer rather than a render. No
   purchase, subscription, payment details, credit workaround, or extra account for credit
   farming was attempted.
