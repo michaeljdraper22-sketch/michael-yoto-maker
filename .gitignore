@@ -22,6 +22,7 @@ desktop.ini
 # ---- Local research, generated releases and private working material ----
 /audit-output/
 /runtime/
+/.state/
 /deliverables/
 /cover-atlas/
 /cover-work/

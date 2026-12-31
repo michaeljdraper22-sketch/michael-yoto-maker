@@ -1,0 +1,155 @@
+{
+  "collection": "Curious George: The Complete Adventures",
+  "run": "curious-live-20261230",
+  "source": {
+    "cardId": "eCkRG",
+    "title": "Curious George: The Complete Adventures",
+    "author": "Margret & H.A. Rey",
+    "audio": "Seven Yoto chapters retrieved fresh from GET /content/eCkRG?playable=true on 2026-12-30",
+    "transcription": "faster-whisper base.en, CUDA float16, local fresh audio; timestamps refer to the Yoto chapter recordings",
+    "researchDate": "2026-12-30",
+    "note": "Fresh research only. No earlier Curious George plans, transcripts, prompts, raws, candidates, or deliverable files were consulted."
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "title": "Curious George",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "In Africa a cheerful little monkey tries a stranger's enormous yellow straw hat, is carried off by the Man with the Yellow Hat, creates havoc on the voyage and in the city, escapes on a bunch of red balloons, and is forgiven on the way to the zoo.",
+      "idea": "George peeks out from under his giant golden straw hat, beaming beside one glossy cherry-red balloon.",
+      "guidance": "One tawny-brown tailless monkey wearing one oversized golden-yellow wide-brim straw hat tilted up so his big cream face is fully visible, smiling and holding one cherry-red balloon on a bright turquoise field. Flat bold storybook vector icon, giant shapes, deep-brown outlines, no text.",
+      "brief": {
+        "hero": "Curious George, a lovable little tawny-brown tailless monkey with warm chestnut fur, a large peach-cream face and ears, enormous expressive dark eyes, and a wide happy smile, holds a glossy cherry-red balloon. His single oversized golden-yellow straw hat has a huge round crown and a broad curved brim, tilted upward like a halo so both eyes and his entire cream face remain visible. One small brown paw grips a thin dark balloon string at lower left, and the round red balloon floats at upper right with a tiny white shine.",
+        "mustShow": "One tawny-brown tailless monkey, giant golden-yellow wide-brim straw hat, happy cream face with big eyes, one glossy cherry-red balloon.",
+        "layout": "Square centered close-up. George's head and hat fill the middle, the hat brim spans almost the whole tile near the top, his cream face sits underneath it, and the one red balloon hangs at upper right. Plain bright turquoise sky behind everything. Simple clean silhouette with generous clear space around the face.",
+        "palette": "Warm chestnut-brown monkey #8A4B25, peach-cream face and ears #FFD6A0, dark eyes and outlines #2B1A12, golden-yellow hat #FFD22E with amber shading #D99912, glossy cherry-red balloon #F23838 with white highlight, bright turquoise background #36C9D6.",
+        "extra": "Joyful, curious, friendly expression. The hat should be unmistakably oversized and straw-yellow. Keep only one balloon so the shape stays bold at tiny size.",
+        "notes": "Transcript 00:30-01:35: Africa, the little monkey puts on the man's large yellow straw hat which covers his eyes, then is caught. Transcript 07:55-10:10: he grabs a bright red balloon bunch, is carried up through the sky, and comes down at a traffic light. This is the iconic first-adventure identity: yellow hat + red balloon.",
+        "style": "Classic children's picture-book cartoon turned into a bold flat vector sticker: chunky simple shapes, thick dark-brown outlines, crisp saturated color blocks, minimal cel shading, one clear focal silhouette, no tiny patterns.",
+        "negative": "photograph, 3D render, photorealistic, human child, girl, adult human, multiple monkeys, tail, extra limbs, multiple balloons, text, letters, numbers, watermark, logo, frame, cluttered background, muddy colors, soft blur"
+      }
+    },
+    {
+      "n": 2,
+      "title": "Curious George Takes a Job",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "George escapes the zoo, rides a city bus, tumbles into a restaurant's spaghetti, washes dishes, then takes a skyscraper window-washing job. Curiosity makes him enter a painter's room and turn it into a jungle of palm trees and animals; he becomes a movie actor about his own life.",
+      "idea": "A playful painter George triumphantly raises an orange-handled brush before a freshly painted emerald palm frond.",
+      "guidance": "Close-up tawny-brown tailless monkey with cream face and giant bright eyes, smiling, holding a big orange-handled paintbrush tipped with green paint. Behind him a bold bright emerald palm tree leaf painted on a deep teal-blue wall with a sunny yellow paint splash. Flat bold storybook vector icon, thick dark outlines, simple shapes, no text.",
+      "brief": {
+        "hero": "George, the small tawny-brown tailless monkey with warm chestnut fur, peach-cream face and round ears, enormous dark eyes and a mischievous happy grin, sits at center-right holding one oversized paintbrush diagonally. The brush has a chunky orange handle and dark bristles loaded with bright lime paint. Behind him on the left a lush, simple emerald-green palm frond with five fat leaves curves upward as if he has just painted a jungle on the wall.",
+        "mustShow": "Tawny-brown monkey with cream face, huge orange-handled paintbrush, bold green palm frond, yellow paint splash.",
+        "layout": "Square, flat graphic composition. George's big face occupies the right-center foreground, with his brush crossing diagonally up toward the top-left. A large bright-green palm frond fans out on the left. Deep teal-blue wall behind, a small sunny-yellow paint splash under the brush. Shapes should be large and uncluttered.",
+        "palette": "Warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, dark eyes/outlines #2B1A12, bright orange brush handle #FF7A1A, lime-emerald paint and palm #26C96B, sunny yellow splash #FFD83D, deep teal-blue wall #085A78.",
+        "extra": "A witty visual nod to the apartment he turns into a painted jungle. Make the palm leaves read clearly as one painted frond rather than a whole tree, and keep the brush huge.",
+        "notes": "Transcript 01:20-04:20: George winds himself in spaghetti and washes dishes for the cook. 04:30-07:05: he becomes a window washer at a skyscraper; the painters leave, he enters and paints their whole room as a jungle with palm trees, giraffe, leopards and zebra. 07:10-12:00: fall, hospital, movie-studio contract. The jungle painting is the story's signature act of curiosity.",
+        "style": "Bold classic storybook cartoon as a flat vector sticker: large rounded forms, thick deep-brown outlines, saturated poster-bright colors, sparse simple shading, one unmistakable monkey-plus-brush silhouette.",
+        "negative": "photograph, 3D render, photorealistic, real human painter, ladder, scaffolding, text, letters, numbers, watermark, logo, frame, too many animals, full busy jungle, giraffe, zebra, leopard, tiny details, muddy palette, blur"
+      }
+    },
+    {
+      "n": 3,
+      "title": "Curious George Rides a Bike",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "George gets a new bicycle, folds all the newspapers into a fleet of paper boats, crashes and bends his wheel, then is invited to an animal show. After an ostrich swallows his bugle, George rescues a baby bear from a tall tree and proudly rides in the show in a green coat and cap.",
+      "idea": "George in his emerald-green show coat and cap pedals a cherry-red bicycle while blowing a golden brass bugle.",
+      "guidance": "Tailless tawny-brown monkey with cream face wearing an emerald-green show coat and matching cap, riding a bright cherry-red bicycle in side view and holding a golden-yellow bugle to his mouth. Plain warm butter-yellow background. Flat bold storybook vector icon, two huge wheels, simple shapes, thick dark outlines, no text.",
+      "brief": {
+        "hero": "George, the small tawny-brown tailless monkey with a big peach-cream face, round ears, huge happy eyes and a puckered mouth, wears a bright emerald-green showman's coat with two round gold buttons and a matching green pillbox cap with gold trim. He sits upright on a chunky cherry-red bicycle and holds a shiny golden-brass bugle to his lips with both small brown paws.",
+        "mustShow": "Tawny-brown monkey in emerald-green coat and cap, golden-yellow bugle, bright cherry-red bicycle with two big wheels.",
+        "layout": "Square side-view silhouette. Red bicycle fills the bottom half from left to right with two huge dark-navy tires and bright cream hub circles. George's large head and green cap rise above the center, his brown paws lift the golden bugle to the right. A clear warm butter-yellow background separates the red bike, green coat and gold bugle.",
+        "palette": "Warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, dark outlines/tires #20233A, emerald-green coat and cap #169C5B with darker #0B6E46, golden-yellow bugle and buttons #FFD02E, cherry-red bicycle frame #EE3B35, warm butter-yellow background #FFE27A, cream hubs #FFF3CF.",
+        "extra": "A proud, jaunty marching-band pose. The bicycle frame must remain thick and simple; no fine spokes. The bugle is the golden signature prop from the animal show.",
+        "notes": "Transcript 01:12-03:40: new bicycle in a big box, tricks, newspaper route. 03:55-05:25: folds every paper into paper boats. 06:05-07:40: bent front wheel; he rides one wheel and joins the animal show. 07:45-12:10: green coat and cap, ostrich grabs golden bugle, baby bear rescue, hero in the show. Show costume + bike + bugle is the story's triumphant final image.",
+        "style": "Bright bold classic storybook cartoon as a flat vector sticker: chunky toy-like shapes, thick navy-dark outlines, primary-bright greens/reds/golds, minimal flat shading, strong readable silhouette.",
+        "negative": "photograph, 3D render, photorealistic, human rider, extra wheels, tiny thin spokes, generic modern bicycle, ostrich, bear, papers, boats, text, letters, numbers, watermark, logo, frame, cluttered background, blur"
+      }
+    },
+    {
+      "n": 4,
+      "title": "Curious George Gets a Medal",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "An ink spill and a soapy flood lead George to a farm, runaway pigs, a cow and a museum where he topples a dinosaur skeleton. To make amends he becomes the first little monkey to ride a tiny spaceship, bail out by parachute, and receive a great golden medal.",
+      "idea": "Astronaut George in a round white space helmet beams with his great golden medal of honor.",
+      "guidance": "Tailless tawny-brown monkey with big cream face wearing a chubby white astronaut suit with round bubble helmet, smiling and proudly displaying a large shiny golden medal on a red ribbon. Deep midnight-navy starry background with one tiny orange rocket and a few gold stars. Flat bold storybook vector icon, thick dark outlines, no text.",
+      "brief": {
+        "hero": "George, the small tawny-brown tailless monkey with a big peach-cream face, round ears, enormous dark eyes and a proud joyful smile, wears a puffy white astronaut suit with pale ice-blue shadows and bright orange trim. A large round glass bubble helmet frames his whole happy face with a simple white reflection streak. On his chest hangs an enormous round shiny golden medal on a bold cherry-red ribbon; one brown paw raises the medal proudly toward the viewer.",
+        "mustShow": "Tawny-brown monkey in white astronaut suit and round glass space helmet, smiling, huge shiny golden medal on red ribbon.",
+        "layout": "Square centered heroic portrait. George's round helmet and face fill the upper two-thirds, his white shoulders and arms form a clean base, and the large golden medal in his paw sits at lower center-right. Deep midnight-navy background with three bold round gold stars and, at upper left, one small simple orange-and-white rocket. Keep everything bold and uncluttered.",
+        "palette": "Warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, white spacesuit #F8F5EA with ice-blue shade #B8D9F0, orange suit trim #FF7B1C, golden medal #FFCB2F with amber rim, cherry-red ribbon #EF3D47, midnight-navy sky #111A4A, small rocket orange #FF7B1C and white highlight.",
+        "extra": "Heroic and celebratory. The round gold medal must be nearly as bold as George's face. Only a tiny simple rocket silhouette; no technical machinery. The suit should feel like a toy-size children's spacesuit.",
+        "notes": "Transcript 00:35-04:30: ink spill, soap lather flood, farm trip, pigs, cow pulling pump, chase. 04:35-07:35: museum, stuffed animals, dinosaur and nut tree crash. 07:40-11:15: letter from Professor Wiseman offers a spacesuit and tiny spaceship; countdown, flight, signal, bailout, open parachute. 11:20-13:10: Professor hangs a big golden medal reading 'to George, the first space monkey'. 13:15-15:40: celebration. Medal and spacesuit are the climax and title.",
+        "style": "Retro storybook space cartoon as a clean flat vector sticker: big round shapes, thick dark-navy outlines, saturated jewel colors, minimal shading, one bold heroic silhouette.",
+        "negative": "photograph, 3D render, photorealistic, realistic astronaut, human astronaut, multiple monkeys, tail, tube, complicated machinery, spaceshuttle, text, letters, numbers, watermark, logo, frame, black empty background, muddy colors, blur"
+      }
+    },
+    {
+      "n": 5,
+      "title": "Curious George Flies a Kite",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "While the Man with the Yellow Hat is out, George plays with a ball, discovers a family of bunnies, tries fishing and falls in the lake. Bill's huge kite blows him up into the sky until a helicopter rescues him; Bill gives George a baby bunny as a gift.",
+      "idea": "A gigantic bright diamond kite with ribbon bows lifts little George high across a clear turquoise sky.",
+      "guidance": "One huge coral-red diamond kite with golden-yellow and cream panels and a long bow-tied tail, flying in bright turquoise sky. Small tawny-brown tailless monkey with cream face hangs on to the kite string below the kite, ears blown by wind. Two simple puffy white clouds, tiny green hill far below. Flat bold storybook vector icon, thick dark outlines, no text.",
+      "brief": {
+        "hero": "A giant wind-filled diamond-shaped kite, candy cherry-red and golden-yellow with thick white crossing spars and a simple smiling sun motif in its center, dominates the upper center. A long red ribbon tail curls down to the right with three chunky golden-yellow bow ties. Below the kite at lower left, George, a tiny tawny-brown tailless monkey with a big peach-cream face and huge dark eyes, grips the taut dark kite string in both paws while dangling happily in midair; his round ears and little arms stretch in the wind.",
+        "mustShow": "One huge cherry-red and golden-yellow diamond kite with bow-tied tail, small tawny-brown monkey with cream face dangling from its string in a bright turquoise sky.",
+        "layout": "Square poster-bright composition. Giant diamond kite fills the upper two-thirds, tilted slightly as it rides the wind. Its bright red tail arcs down the right side. George hangs on the lower-left beneath it, large enough for his cream face and brown head to read. Two small puffy white clouds and one low bright-green hill at the very bottom. Plain turquoise sky.",
+        "palette": "Bright turquoise sky #2DC7E8, cherry-red kite panels #F23B49, golden-yellow kite panels #FFD330, thick white spars #FFF8E8, navy-dark outlines #18304A, warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, bright lime-green hill #5DCE4A.",
+        "extra": "Windy, soaring, joyful mood. The kite is the giant star; George can be smaller but his monkey face and big ears must stay clear. Make the kite's diamond silhouette and red ribbon bows unmistakable, no realistic fabric texture.",
+        "notes": "Transcript 00:50-03:55: big ball tricks then George discovers mother bunny and babies in the garden, plays chase with a baby bunny. 03:55-06:50: uses string and mother bunny to find the lost baby; returns them. 07:20-10:30: fishing with mop, string and cake, falls into lake. 10:35-14:50: Bill's kite; George climbs the tree to rescue it. 14:55-17:05: wind takes kite and George; Bill calls the Man with the Yellow Hat. 17:05-18:05: helicopter, long line, Man pulls George into helicopter while George keeps kite. 18:10-19:20: Bill gives George a baby bunny.",
+        "style": "Bright mid-century children's storybook cartoon as a flat vector sticker: giant geometric diamond shapes, thick dark-teal outlines, bold saturated primary colors, minimal flat shading, exaggerated wind motion, no tiny texture.",
+        "negative": "photograph, 3D render, photorealistic, real sky photo, bird, airplane, helicopter, humans, rabbit, fishing rod, multiple kites, text, letters, numbers, watermark, logo, frame, pale washed-out colors, blur"
+      }
+    },
+    {
+      "n": 6,
+      "title": "Curious George Learns the Alphabet",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "The Man with the Yellow Hat teaches George letters by turning each one into an animal or object: A becomes an alligator, B a bird and bee, C a crab, D a dinosaur and dromedary, and so on through all 26 letters. George experiments with reading and writing, famously changing one dozen donuts to ten dozen.",
+      "idea": "A big golden alphabet block with one bold red capital A, a friendly green alligator peeking beside it and George discovering the joy of letters.",
+      "guidance": "One giant golden-yellow alphabet toy block with a single huge bold cherry-red capital letter A on its front face. Tawny-brown tailless monkey with cream face peeks from behind the block on the left, smiling with big curious eyes. A small friendly bright-green alligator head with an open smiling mouth peeks around the right side. Plain turquoise-blue background. Flat bold storybook vector icon, thick dark outlines, no other text.",
+      "brief": {
+        "hero": "A giant chunky golden-yellow wooden alphabet toy block fills the center, drawn in simple isometric view with one huge bold rounded cherry-red capital letter A centered on its bright front face and a royal-blue side panel. George, the tawny-brown tailless monkey with a peach-cream face, round ears, enormous dark eyes and a delighted smile, peeks from behind the block at upper left with both small paws resting on its top edge. At lower right peeks the friendly head of a bright leaf-green alligator, mouth open in a goofy smile like the letter A, with one big round eye.",
+        "mustShow": "One large golden-yellow alphabet block with only one bold red capital letter A, a smiling tawny-brown monkey peeking over it, and one friendly bright-green alligator peeking around the side.",
+        "layout": "Square centered composition. Giant block fills the middle and lower center, its red A huge and perfectly legible. George's brown head and cream face rise above the upper-left corner. The green alligator head peeks from lower right. Plain vivid turquoise background. No other letters, words, marks or numbers anywhere.",
+        "palette": "Golden-yellow block front #FFD22E with amber edge #E69912, bold cherry-red letter A #EF3340, bright royal-blue block side #2875E8, warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, bright leaf-green alligator #39C65A with darker green outline and cream eye, deep-navy outlines #17233D, vivid turquoise background #27B9D1.",
+        "extra": "This is the only icon allowed to contain a letter: exactly one giant capital A, clean and correct. The friendly alligator recalls the book's first transformation, A becomes an alligator. Alphabet block, monkey and alligator must each read instantly at tiny size.",
+        "notes": "Transcript 00:55-03:00: the man draws big A; add feet and long tail and A becomes an alligator with mouth open; small A looks like a piece of an apple. 03:00-07:15: B is a blue bird and buzzing bee, C a crab, D a dinosaur and dromedary, E elephant, F fireman and flower, G goose and goldfish. 10:55-11:10: U umbrella, V valentine, W whiskers, X Xmas, Y yak, Z zebra. 15:00-16:55: George rewrites 'one dozen' as 'ten' for a comic donut mix-up. The single A-to-alligator lesson is the strongest tiny visual.",
+        "style": "Bold classic children's alphabet-book cartoon as a flat vector sticker: chunky toy shapes, thick navy outlines, primary-bright saturated color blocks, crisp simple geometry, minimal flat shading.",
+        "negative": "photograph, 3D render, photorealistic, many letters, alphabet soup, B, C, D, text, words, sentences, misspelled letter, extra A, tiny thin lettering, numbers, watermark, logo, frame, complex classroom, cluttered details, blur"
+      }
+    },
+    {
+      "n": 7,
+      "title": "Curious George Goes to the Hospital",
+      "tier": "hero",
+      "pilot": false,
+      "sourceCount": 2,
+      "beat": "George swallows one piece of a new jigsaw puzzle and wakes with a tummy ache. A barium X-ray finds the missing piece, so he stays in the children's ward, has a small operation, and makes sad little Betsy laugh at last. The doctor returns the swallowed puzzle piece in a little package.",
+      "idea": "Patient George sits up in a cozy white hospital bed, bandaged and smiling, proudly holding the troublesome big red jigsaw puzzle piece.",
+      "guidance": "Tailless tawny-brown monkey with cream face propped up in a white ruffled hospital pillow under a mint-green blanket, small white bandage around his tummy, happy brave smile, holding up one huge bright cherry-red jigsaw puzzle piece in both paws. One bold red medical cross on a white pennant on the wall. Soft sky-blue background. Flat bold storybook vector icon, thick dark outlines, no other text.",
+      "brief": {
+        "hero": "George, the small tawny-brown tailless monkey with warm chestnut fur, large peach-cream face, round ears and enormous bright curious eyes, sits upright in a cozy hospital bed. A crisp white pillow with soft pale-blue stripes and a mint-green blanket frame his face and shoulders; a wide clean white bandage wraps his middle like a brave little patient. He smiles happily and holds up one giant bright cherry-red jigsaw puzzle piece with his two brown paws. The piece is a chunky simple four-lobed jigsaw silhouette, tilted so its shape reads clearly.",
+        "mustShow": "Smiling tawny-brown monkey patient propped in a white pillow with mint-green blanket, white bandage, holding one giant bright cherry-red jigsaw puzzle piece.",
+        "layout": "Square centered friendly portrait. Fluffy white pillow spans the middle width, George's big face sits at top center leaning out of it, mint-green blanket fills the bottom third, and the large red jigsaw piece is held up at lower right like a trophy. A small white pennant with one bold red medical cross sits at upper left against a plain soft sky-blue wall. Only one symbol, no text.",
+        "palette": "Warm chestnut monkey #8A4B25, peach-cream face #FFD6A0, crisp white pillow and bandage #FFFDF3 with pale blue fold #B9E2F5, mint-green blanket #59D6B0 with teal edge #158A8D, bright cherry-red jigsaw piece #EF3340, red medical cross #EF3340 on white pennant, navy-dark outlines #17233D, soft sky-blue wall #7DDAF2.",
+        "extra": "Warm, reassuring, child-friendly hospital scene. The bright red puzzle piece is the hero prop and must look unmistakably like one jigsaw piece, not candy or a heart. Keep the white pillow and mint blanket simple and clean.",
+        "notes": "Transcript 00:45-02:05: big box of colored jigsaw pieces on the desk; one looks like candy, George swallows it. 02:05-03:25: one piece missing from finished puzzle; next morning tummy ache, Dr. Baker calls for an X-ray. 03:30-05:15: hospital drive; barium drink, big X-ray table, scan reveals swallowed puzzle piece, small operation to remove it. 05:20-09:10: children's ward, nurse Carol, bracelet, ice cream, other patients, sad quiet Betsy. 09:15-15:10: puppet show and go-kart crash help Betsy laugh. 15:15-17:15: at home he opens the package and finds the returned puzzle piece; they finish the puzzle. The returned red puzzle piece plus patient in bed is the strongest summary.",
+        "style": "Gentle bold classic children's storybook cartoon as a flat vector sticker: chubby rounded shapes, thick navy outlines, clean bright red/mint/white palette, minimal flat shading, cheerful comforting expression, no realistic medical detail.",
+        "negative": "photograph, 3D render, photorealistic, frightening hospital, surgery tools, needle, blood, syringe, X-ray skeleton, human doctor, nurse, other children, monkey tail, many puzzle pieces, text, letters, numbers, watermark, logo, frame, dark gloomy room, blur"
+      }
+    }
+  ]
+}
