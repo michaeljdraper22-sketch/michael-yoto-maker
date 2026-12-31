@@ -64,3 +64,29 @@ screenshots:
 Explicit anti-bot bypass, relay, stealth/fingerprint spoofing, or external CAPTCHA-solving
 services were not used. Across all six suggested providers, no account was created and no
 generation allowance was reached. The prerequisite for building a GHA remains unmet.
+
+## Perchance trial (owner-requested, no account required)
+
+The owner then asked to try `https://perchance.org/ai-text-to-image-generator` for the
+Curious George trial. Perchance returned a Cloudflare challenge in Playwright Chrome, and
+after that the controlled browser showed only a blank page despite loading the title. A
+normal Chrome window on the residential connection did render the real Perchance interface.
+
+- Entered the full chapter-one prompt (tawny tailless monkey, oversized golden straw hat,
+  one red balloon, turquoise sky, flat vector sticker, thick outlines, no text).
+- First generation used default **Painted Anime**, Square, 4 outputs. Perchance accepted it
+  and exposed four generated-image records with distinct seeds in the accessibility tree,
+  but the result area appeared completely dark and no image actions were available.
+- Reopened the page and tried again with **Flat Style Icon**, Square, 2 outputs. Perchance
+  again completed (two image records with seeds `540066411` and `181733380`; generated prompt
+  described as flat icon, creative icon, crisp vector-like artwork) but the result region was
+  still an empty dark rectangle.
+- Chrome reported high memory use for the page (about 945 MB) and the tab reset to New Tab
+  once during the first run, losing the results view. On reopening, the first prompt had
+  persisted. The page console reported ONNX Runtime provider warnings and Chrome's GPU
+  process reported a recent crash. Right-clicking the result region offered only frame
+  actions (view frame source etc.), not Save image as, so no result pixels were retrievable.
+
+No usable Perchance image was obtained in this environment; the generator accepted the
+curious-george prompt but could not deliver visible output here. No Perchance account was
+needed/created and no GHA was built. The verified seven local icons remain the deliverable.
